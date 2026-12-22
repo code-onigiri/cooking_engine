@@ -145,6 +145,22 @@ def parse(text):
                 if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
                     raise ValueError('whip は10℃の生クリーム単独に対応します')
                 trial.append(('whip',number(sec,1,3599),0,0))
+            case [kind, mm, temp, *items] if kind in ('wrap','coat','pour') and trial.auto406:
+                if not any(x[0]=='layer' for x in trial) or not items:
+                    raise ValueError('先に中身を layer で指定してください')
+                seal=number(items.pop(0),0,1) if kind=='wrap' else 0
+                pieces=int(items.pop(0)) if kind=='wrap' and items else 1
+                if not 1<=pieces<=256:
+                    raise ValueError('個数は1〜256')
+                if not 2<=len(items)<=24 or len(items)%2 or any(k not in FOODS for k in items[::2]):
+                    raise ValueError('被覆の材料が不正です')
+                mix=[(k,int(number(g,.02,100000)*1000+.5)) for k,g in zip(items[::2],items[1::2])]
+                for side in (['layer'] if kind=='pour' else ['under','layer']):
+                    face=tuple((k,(n if kind=='pour' else n//2 if side=='under' else n-n//2)/1000) for k,n in mix)
+                    if sum(g for k,g in face)*1000<10*trial.layers:
+                        raise ValueError('被覆量が不足しています')
+                    trial.append((side,number(mm,1,60),number(temp,0,100),face))
+                trial.append((kind+'408',seal,pieces,0))
             case [side, mm, temp, *items] if side in ('layer','under') and trial.auto406:
                 if not 2<=len(items)<=24 or len(items)%2 or any(k not in FOODS for k in items[::2]):
                     raise ValueError('layer/under 厚さmm 初温℃ 食材 g ...')
@@ -284,6 +300,8 @@ def compile_trials(trials, pieces=False):
                 mode='meat37' if main in ('pork','beef','chicken') else 'flow37'
                 yield f'{mode} {target} {trial.layers} {main}'
                 yield f'layer407 {target} {op}'
+            elif op in ('wrap408','coat408','pour408'):
+                yield f'{op} {a} {b}'
             elif op=='restack':
                 yield 'restack407'
             elif op=='flip':
@@ -338,6 +356,13 @@ def split_output(raw):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
         elif line.startswith('#family406,'):
             snapshots[-1]['parts'][-1]['family'],snapshots[-1]['parts'][-1]['condensed_mg']=map(int,line.split(',')[1:])
+        elif line.startswith('#order408,'):
+            snapshots[-1]['stack_order']=line.split(',')[1:]
+        elif line.startswith('#surface408,'):
+            _,kind,outer,inner,cover,pressure,peak,broken,leak,wick,seal=line.split(',')
+            snapshots[-1].setdefault('surfaces',[]).append(dict(kind=kind,outer=outer,inner=inner,
+                cover=float(cover),kPa=float(pressure),peak_kPa=float(peak),broken=broken=='true',
+                leak_mg=int(leak),wick_mg=int(wick),seal=float(seal)))
         elif line.startswith('#link407,'):
             _,lo,hi,active,bond,j,w,s,u=line.split(',')
             snapshots[-1].setdefault('links',[]).append(dict(lower=lo,upper=hi,active=active=='true',
@@ -772,6 +797,9 @@ def run(text, pieces=False, compact=False):
                         if label!=name:
                             raise RuntimeError('serving mismatch')
                     finish(result,rows,engine,trial.broth)
+                    if result.get('surfaces') and not trial.broth:
+                        from oral408 import eat
+                        result['structured_meal']=eat(result)
                 else:
                     result['bite'] = list(engine.release(rows))
                 if pieces:
