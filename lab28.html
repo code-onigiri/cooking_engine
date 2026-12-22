@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>鍋の中 ｜ Cooking Engine 2.8</title>
+<title>鍋の中 ｜ Cooking Engine 2.9</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f3eb;color:#183f39;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 header{background:#163e37;color:white;padding:18px max(5vw,16px);display:flex;align-items:center;justify-content:space-between}
@@ -16,13 +16,13 @@ progress{accent-color:#bf582d;width:56px;height:10px}#status{margin-bottom:12px}
 summary{cursor:pointer}label{font-weight:600;display:block;margin-top:12px}
 @media(max-width:820px){main{display:block}header small{font-size:10px}textarea{height:165px}}
 </style>
-<header><h1>鍋の中</h1><small>COOKING ENGINE　/　2.8</small></header>
+<header><h1>鍋の中</h1><small>COOKING ENGINE　/　2.9</small></header>
 <main><aside><section>
 <h2>実験を組み立てる</h2>
-<label for="preset">比較例</label><select id="preset"><option>炒飯の投入順と攪拌</option><option>スープ・ソテー・炒り卵</option><option>空の鍋から</option></select>
+<label for="preset">比較例</label><select id="preset"><option>炒飯の投入順と攪拌</option><option>スープ・ソテー・炒り卵</option><option>空の鍋から</option><option>鍋と火力の比較</option></select>
 <label for="search">食材を検索</label><input id="search" placeholder="にんじん、rice など"><select id="food" aria-label="食材"></select>
 <div class="row"><input id="grams" aria-label="投入量" type="number" value="50" min="0.01" step="any"> g <button id="add">＋ 投入</button></div>
-<label for="script">工程</label><small>加熱は 秒・設定℃・攪拌率 の順。<br>--- の行で鍋を分けます。</small>
+<label for="script">工程</label><small>pan 材質 初期℃ kg 直径cm<br>fire 秒 実効W 攪拌率<br>従来の heat は 秒 設定℃ 攪拌率。<br>--- の行で鍋を分けます。</small>
 <textarea id="script" rows="14" spellcheck="false"></textarea>
 <button id="heat">＋ 加熱</button> <button id="new">＋ 別の鍋</button>
 <button id="run" disabled>調理して比較</button></section>
@@ -38,9 +38,25 @@ function search(){
 function append(s){let t=$('script');t.value=(t.value.trim()+'\n'+s).trimStart()+'\n';t.scrollTop=t.scrollHeight}
 $('search').oninput=search;
 $('add').onclick=()=>{if($('food').value)append('add '+$('food').value+' '+$('grams').value)};
-$('heat').onclick=()=>append('heat 60 180 0.6');
+$('heat').onclick=()=>append($('script').value.split('---').at(-1).trim().startsWith('pan ')?'fire 60 1600 0.6':'heat 60 180 0.6');
 $('new').onclick=()=>append('---');
 $('preset').onchange=()=>$('script').value=examples[$('preset').selectedIndex];
+function chart(x){
+ if(!x.pan)return '';
+ const p=x.pan,t=p.trace,[metal,pre,kg,cm]=p.config;
+ const head='<b>'+(metal==='iron'?'鉄':'アルミ')+'　'+kg+' kg / '+cm+' cm　鍋 '+fmt(p.temp_C)+' ℃</b>';
+ if(!t.length)return head;
+ const max=Math.max(250,Math.ceil(Math.max(...t.map(q=>q[1]))/50)*50);
+ const y=v=>125-110*v/max,X=i=>48+480*i/(t.length-1);
+ const pts=t.map((q,i)=>X(i)+','+y(q[1])).join(' ');
+ const low=t.reduce((a,b)=>a[1]<b[1]?a:b);
+ return head+`<svg viewBox="0 0 550 154" role="img" aria-label="鍋温度の推移" style="width:100%;display:block;max-height:200px;background:#f9f8f3;margin:8px 0">
+ <g font-size="12" fill="#47655d">${[0,100,200,max].map(v=>`<text x="5" y="${y(v)+4}">${v}°</text><path d="M48 ${y(v)}H530" stroke="#d7e1db"/>`).join('')}
+ <polyline points="${pts}" fill="none" stroke="#b74420" stroke-width="3"/>
+ <circle cx="${X(t.indexOf(low))}" cy="${y(low[1])}" r="4" fill="#163e37"/>
+ <text x="48" y="145">${fmt(t[0][0])} s</text><text x="528" text-anchor="end" y="145">${fmt(t.at(-1)[0])} s</text></g></svg>
+ <small>最低 ${fmt(low[1])} ℃（${fmt(low[0])} 秒）　累積伝熱 ${fmt(p.food_J/1000)} kJ　火力 ${x.action[2]} W</small>`;
+}
 function render(trial){
  const box=document.createElement('article'),end=trial.at(-1),b=end.bite.at(-41);
  function draw(idx){
@@ -50,9 +66,10 @@ function render(trial){
  <h2>${x.title}　<strong>${fmt(s.temp)} ℃</strong></h2>
  <p>${x.candidates.map(c=>c.name+'　'+c.reasons.join('・')).join('<br>')||'材料名で表示中'}</p>
  <select aria-label="工程を選択">${trial.map((r,i)=>'<option '+(i===idx?'selected':'')+'>'+(i+1)+'　'+r.action.join(' ')+'</option>').join('')}</select>
+ ${chart(x)}
  <p>残量 ${fmt(s.mass_mg/1000,3)} g　蒸発 ${fmt(x.vapor_mg/1000,3)} g　水分 ${pct(s.water)}</p>
- <div style="overflow:auto"><table><thead><tr><th>食材群</th><th>質量 g</th><th>表面 ℃</th><th>中心 ℃</th><th>被覆指標</th></tr></thead>
- <tbody>${x.parts.map(p=>`<tr><td>${p.mm?p.inputs[0]+' · '+p.mm+' mm':'液相'}</td><td>${fmt(p.mass_mg/1000,3)}</td><td>${fmt(p.shell_C)}</td><td>${p.mm?fmt(p.core_C):'—'}</td><td>${p.mm?'<progress max="1" value="'+p.coat+'"></progress> '+pct(p.coat):'—'}</td></tr>`).join('')}</tbody></table></div>
+ <div style="overflow:auto"><table><thead><tr><th>食材群</th><th>質量 g</th><th>表面 ℃</th><th>中心 ℃</th><th>被覆指標</th><th>ダマ</th><th>焦げ指数</th></tr></thead>
+ <tbody>${x.parts.map(p=>`<tr><td>${p.mm?p.inputs[0]+' · '+p.mm+' mm':'液相'}</td><td>${fmt(p.mass_mg/1000,3)}</td><td>${fmt(p.shell_C)}</td><td>${p.mm?fmt(p.core_C):'—'}</td><td>${p.mm?'<progress max="1" value="'+p.coat+'"></progress> '+pct(p.coat):'—'}</td><td>${p.mm?pct(p.clumps):'—'}</td><td>${p.mm?fmt(p.charred,2):'—'}</td></tr>`).join('')}</tbody></table></div>
  <details><summary>完成時の一口と香り</summary><p>${fmt(b.sec)} 秒（${b.stage==='limit'?'計算上限':'モデルの終了条件'}）　麦芽糖 ${fmt(b.maltose)} mg/100g</p>
  ${end.aroma.map(a=>a.marker+'　K='+a.ratio+'　油相割合 '+pct(a.oil_fraction)).join('<br>')}
  <br><small>K は仮定した油水分配比。実測の香りの強さを示す値ではありません。</small></details>`;
@@ -71,5 +88,5 @@ async function run(){
  }catch(e){$('status').textContent=e.message}finally{$('run').disabled=false}
 }
 $('run').onclick=run;
-fetch('/data').then(r=>r.json()).then(([f,t])=>{foods=f;search();let a=t.split('---');examples=[a.slice(0,3).join('---'),a.slice(3).join('---'),''];$('preset').onchange();run()})
+fetch('/data').then(r=>r.json()).then(([f,t,power])=>{foods=f;search();let a=t.split('---');examples=[a.slice(0,3).join('---'),a.slice(3).join('---'),'',power];$('preset').selectedIndex=3;$('preset').onchange();run()})
 </script></html>

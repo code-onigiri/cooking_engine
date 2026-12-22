@@ -228,7 +228,7 @@ public class Forge24 {
         }
     }
     Cell shell=new Cell(),core=new Cell();
-    double hotSeconds;
+    double hotSeconds,frySeconds;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
     double[] residual=new double[22];
     Bubble18 bubbles=new Bubble18();
@@ -387,12 +387,22 @@ public class Forge24 {
         a.chemistry(dt,stir);b.chemistry(dt,0);
         a.react(dt);b.react(dt);texture(dt,temp);
         if(a.t>=60)hotSeconds+=dt;
+        if(a.t>=60&&e.panMode&&e.panT>=145)frySeconds+=dt;
         if(q(S)>0){
             double t=mm>0?b.t:a.t;
             retro+=(1-retro)*rate(dt*.00003*clamp01((30-t)/25)*max(a.gel,b.gel));
             retro*=exp(-dt*.05*clamp01((t-55)/20));
         }
-        for(int j=0;j<notes.length;j++)notes[j]*=exp(-dt*.0015*clamp01((a.t-30)/70));
+        double baseRate=.0015*clamp01((a.t-30)/70);
+        double keep=exp(-dt*baseRate);
+        for(int j=0;j<notes.length;j++){
+            if(j==4&&notes[j]>0&&e.panMode&&e.area29>0){
+                // Clove proxy: relative pure eugenol pressure. Clamp to fitted interval.
+                double k=max(351.6,min(526.7,a.t+273.15));
+                double ratio=pow(10,2463.351*(1/(373.15-42.226)-1/(k-42.226)));
+                notes[j]*=exp(-dt*baseRate*ratio);
+            }else notes[j]*=keep;
+        }
         aroma*=exp(-dt*.0015*clamp01((a.t-30)/70));
     }
  }
@@ -612,6 +622,74 @@ public class Forge24 {
     // One shared liquid phase. Alternate traversal to avoid always giving the
     // first solid first access to the available coating.
     boolean reverse;
+    // NIST JANAF at 400 K, cal/mol/K converted to J/kg/K.
+    double startT,area29,energyIn,lossJ,foodJ,surfaceHot;
+    double[][] trace=new double[0][];
+    void setup29(String metal,double preheat,double kg,double diameter){
+        require(kg>=.2&&kg<=10&&diameter>=10&&diameter<=60);
+        boolean iron=metal.equals("iron");
+        require(iron||metal.equals("aluminum"));
+        pan(kg,iron?6.55*4184/55.845:6.16*4184/26.9815386,preheat,0,0);
+        startT=panT;area29=PI*pow(diameter/200,2);
+    }
+    static double pressure(double t){
+        double k=min(373,max(256,t+273.15));
+        return pow(10,4.6543-1435.264/(k-64.848)); // bar, Stull
+    }
+    static double weight(Body b){
+        // g per mm approximates projected area at unit density.
+        return .001*b.mass()/max(3,b.mm);
+    }
+    void powerTick(Body[] groups,double watts,double stir,double h){
+        double total=0;
+        for(Body b:groups)total+=weight(b);
+        require(total>0);
+        double footprint=min(area29,total*.001);
+        double loss=4*(panT-20)*area29/.05;
+        energyIn+=watts*h;lossJ+=loss*h;
+        panT+=(watts-loss)*h/panCap;
+        require(panT<=550);
+        double initial=panT,qsum=0;
+        for(Body b:groups){
+            Cell a=b.shell;
+            if(a.mass()==0)continue;
+            double area=footprint*weight(b)/total;
+            double conductance=area*1250*(.55+.65*stir);
+            double cap=a.cap();
+            double q=(initial-a.t)*cap*rate(h*conductance/cap);
+            a.heat(q);qsum+=q;
+            b.evaporate(this);
+            if(a.t>20&&a.q[W]>0){
+                double drive=max(0,pressure(a.t)*a.activity()-.5*pressure(20));
+                double mg=area*drive*5500*(.6+.4*stir)*h;
+                long n=min(a.q[W],min((long)((a.t-20)*a.cap()/2.26),b.count(21,mg)));
+                if(n>0){a.heat(-2.26*n);a.q[W]-=n;vapor+=n;b.evaporated+=n;}
+            }
+        }
+        foodJ+=qsum;panT-=qsum/panCap;
+        panMode=true;
+        Body bath=groups[0];
+        bath.step(this,null,panT,stir,h);
+        for(int i=1;i<groups.length;i++)
+            groups[reverse?groups.length-i:i].step(this,bath,panT,stir,h);
+        reverse=!reverse;panMode=false;
+        clock+=h;
+        if(panT>=145)surfaceHot+=h;
+    }
+    void power29(double seconds,double watts,double stir,double dt){
+        require(area29>0&&seconds>0&&seconds<=3600&&watts>=0&&watts<=10000&&stir>=0&&stir<=1);
+        Body[] groups=all.values().toArray(Body[]::new);
+        int n=(int)ceil(seconds/min(.025,dt/10));
+        double h=seconds/n;
+        trace=new double[min(n,120)+1][3];
+        int j=0;
+        for(int i=0;i<=n;i++){
+            if(i==(int)round(j*(double)n/(trace.length-1)))
+                trace[j++]=new double[]{clock,panT,vapor};
+            if(i<n)powerTick(groups,watts,stir,h);
+        }
+        require(abs(energyIn-lossJ-foodJ-panCap*(panT-startT))<1e-4);
+    }
     void pan28(double seconds,double temp,double stir,double dt){
         require(seconds>0&&seconds<=20000&&temp>=-45&&temp<=500&&stir>=0&&stir<=1);
         Body bath=body("main");
@@ -630,6 +708,8 @@ public class Forge24 {
         String[] p=line.trim().split("\\s+");
         switch(p[0]){
             case "vessel28"->create("main",0);
+            case "setup29"->setup29(p[1],num(p,2),num(p,3),num(p,4));
+            case "power29"->power29(num(p,1),num(p,2),num(p,3),dt);
             case "pan28"->pan28(num(p,1),num(p,2),num(p,3),dt);
             case "hold"->{body(p[1]).hold(num(p,2),num(p,3),num(p,4),dt);clock+=num(p,2);}
             case "bite"->body(p[1]).bite(num(p,2));
@@ -782,6 +862,11 @@ public class Forge24 {
     double[] summary=new double[11];
     double pieces=0;
     if(whole)System.out.println("#step,"+e.vapor);
+    if(whole&&e.area29>0){
+        System.out.println("#pan,"+e.panT+","+e.panCap+","+e.energyIn+","+e.lossJ+","+e.foodJ+","+e.surfaceHot);
+        for(double[] v:e.trace)System.out.println("#point,"+v[0]+","+v[1]+","+v[2]);
+        e.trace=new double[0][];
+    }
     for(String token:whole?e.all.keySet():Arrays.asList(p[1].split(","))){
         require(seen.add(token));Body b=e.body(token);long m=b.mass();
         if(whole&&m==0)continue;
@@ -790,7 +875,7 @@ public class Forge24 {
             Cell a=b.shell;
             StringBuilder line=new StringBuilder("#part,"+token);
             for(double v:new double[]{m,b.mm,a.t,b.mm==0?a.t:b.core.t,b.q(W),b.q(F),b.q(N),
-                    b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6]})
+                    b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.patch,b.toast,b.charred,b.frySeconds})
                 line.append(",").append(v);
             System.out.println(line);
             summary[1]+=a.acid+b.core.acid;
@@ -936,6 +1021,34 @@ public class Forge24 {
     double tick(){int n=t>105?2:1;for(int k=0;k<n;k++)e.tick(items,bath,t,s,.05/n);return items[0].shell.t+items[0].mass()+items[0].pores();}
  }
  static volatile double sink;
+ static void bench29(){
+    System.out.println("vessels,solids,p50_ms,p95_ms,p99_ms,max_ms");
+    for(int count:new int[]{2,8,32})for(int n:new int[]{16,64,256}){
+        Engine[] engines=new Engine[n];Body[][] groups=new Body[n][];
+        for(int j=0;j<n;j++){
+            Engine e=engines[j]=new Engine();
+            e.setup29("iron",185,1.2,26);
+            e.add("main","oil",12,0,20);e.add("main","egg",50,0,20);
+            for(int k=0;k<count;k++)e.add("p"+k,k%2==0?"rice":"chicken",
+                (k%2==0?360.:140.)/count,k%2==0?3:14,20);
+            groups[j]=e.all.values().toArray(Body[]::new);
+        }
+        double[] times=new double[1000];double sum=0;
+        for(int i=-500;i<1000;i++){
+            long t=System.nanoTime();
+            for(int j=0;j<n;j++){
+                Engine e=engines[j];
+                e.powerTick(groups[j],1600,.85,.025);
+                e.powerTick(groups[j],1600,.85,.025);
+                sum+=e.panT;
+            }
+            if(i>=0)times[i]=(System.nanoTime()-t)/1e6;
+        }
+        sink=sum;for(Engine e:engines)e.audit();
+        Arrays.sort(times);
+        System.out.println(n+","+count+","+times[499]+","+times[949]+","+times[989]+","+times[999]);
+    }
+ }
  static void bench(){
     System.out.println("vessels,stride,p50_ms,p95_ms,p99_ms,max_ms");
     for(int n:new int[]{64,256,1024})for(int stride:new int[]{1,4}){
@@ -1006,6 +1119,7 @@ public class Forge24 {
         }
     }
     if(args.length>0&&args[0].equals("phasebench"))benchPhases();
+    else if(args.length>0&&args[0].equals("bench29"))bench29();
     else if(args.length>0&&args[0].equals("bench"))bench();
     else {double dt=args.length>1?Double.parseDouble(args[1]):.25;require(dt>=.01&&dt<=1);execute(args.length>0?args[0]:"trials.ops",dt);}
  }

@@ -19,7 +19,7 @@ html = html[:html.index('<main>')] + """
 <div id="results"></div><small>文部科学省「日本食品標準成分表（八訂）増補2023年」を加工。食品の安全判定には使えません。</small></main>
 <script>
 """ + html[html.index("const $="):html.index("let foods,")] + html[
-    html.index('function render'):html.index('async function run')].replace('end.bite.at(-41)', 'end.end')
+    html.index('function chart'):html.index('async function run')].replace('end.bite.at(-41)', 'end.end')
 html += 'const rows='+json.dumps(rows, ensure_ascii=False, allow_nan=False)+'''
 function show(i){
  const groups={};

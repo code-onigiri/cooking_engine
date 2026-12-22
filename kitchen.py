@@ -34,8 +34,12 @@ def number(x, low, high):
     return value
 
 
+class Trial(list):
+    pan = None
+
+
 def parse(text):
-    trials = [[]]
+    trials = [Trial()]
     for n, line in enumerate(text.splitlines(), 1):
         parts = line.split('#')[0].split()
         if not parts:
@@ -43,7 +47,12 @@ def parse(text):
         trial = trials[-1]
         match parts:
             case ['---'] if trial:
-                trials.append([])
+                trials.append(Trial())
+            case ['pan', metal, temp, kg, cm] if not trial and trial.pan is None and metal in ('iron', 'aluminum'):
+                trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
+            case ['fire', sec, watts, stir] if trial and trial.pan:
+                trial.append(('fire', number(sec, .01, 3600), number(watts, 0, 10000),
+                              number(stir, 0, 1)))
             case ['add', key, g, *opts] if key in FOODS and len(opts) <= 1:
                 trial.append(('add', key, number(g, .01, 100000),
                               number(opts[0], 0, 300) if opts else 20))
@@ -55,7 +64,7 @@ def parse(text):
                         raise ValueError('配合の最小単位は10 mgです')
                     if amount:
                         trial.append(('add', key, amount/1000, 20))
-            case ['heat' | 'hold' as op, sec, temp, stir] if trial:
+            case ['heat' | 'hold' as op, sec, temp, stir] if trial and not trial.pan:
                 lo, hi = (0, 500) if op == 'heat' else (-45, 100)
                 trial.append((op, number(sec, .01, 20000), number(temp, lo, hi),
                               number(stir, 0, 1)))
@@ -70,7 +79,7 @@ SIZES = {'rice': 3, 'grain': 3, 'chicken': 14, 'beef': 14, 'pork': 14,
          'mince': 4, 'ham': 5, 'fish': 12, 'tofu': 16, 'potato': 15,
          'onion': 6, 'leek': 4, 'chive': 3, 'shiitake': 7, 'loaf': 15}
 PART_FIELDS = ('mass_mg mm shell_C core_C water_mg fat_mg salt_mg coat clumps brown '
-               'shell_den core_den hot_s pepper clove cinnamon basil').split()
+               'shell_den core_den hot_s pepper clove cinnamon basil patch_C toast charred fry_s').split()
 
 
 def thickness(key):
@@ -88,25 +97,30 @@ def thickness(key):
 def compile_trials(trials, pieces=False):
     for i, trial in enumerate(trials):
         yield f'@run{i}'
-        if pieces:
+        structured = pieces or trial.pan is not None
+        if structured:
             yield 'vessel28'
+        if trial.pan:
+            yield 'setup29 '+' '.join(map(str, trial.pan))
         count = 0
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
-                mm = thickness(a) if pieces else 0
+                mm = thickness(a) if structured else 0
                 target = f'p{j}' if mm else 'main'
                 count += bool(mm)
                 if count > 32:
                     raise ValueError('固形食材は1試行32回までです')
                 yield f'add {target} {a} {b} {mm} {c}'
-            elif pieces and count:
+            elif op == 'fire':
+                yield f'power29 {a} {b} {c}'
+            elif structured and count:
                 yield f'pan28 {a} {b} {c}'
             elif op == 'heat':
                 yield f'heat main - {a} {b} {c}'
             else:
                 yield f'hold main {a} {b} {c}'
             duration = 45 if j == len(trial)-1 else 1
-            target = '*' if pieces else 'main'
+            target = '*' if structured else 'main'
             yield f'chew {target} 6.2 1.2 {duration} 1.5 1'
 
 
@@ -115,6 +129,12 @@ def split_output(raw):
     for line in raw.splitlines():
         if line.startswith('#step,'):
             snapshots.append(dict(vapor_mg=int(line.split(',')[1]), parts=[]))
+        elif line.startswith('#pan,'):
+            keys = 'temp_C capacity_J_K input_J loss_J food_J hot_s'.split()
+            snapshots[-1]['pan'] = dict(zip(keys, map(float, line.split(',')[1:]), strict=True),
+                                         trace=[])
+        elif line.startswith('#point,'):
+            snapshots[-1]['pan']['trace'].append(list(map(float, line.split(',')[1:])))
         elif line.startswith('#part,'):
             _, token, *values = line.split(',')
             part = dict(zip(PART_FIELDS, map(float, values), strict=True))
@@ -193,6 +213,9 @@ def classify(m, h, r):
         candidate('ヨーグルト状', {'乳酸あり': r['lactic_mg'] > 0, '酸凝固': r['acidGel'] > .5}, {})
     options.sort(key=lambda x: -x['points'])
     fallback = '＋'.join(k for k, _ in m.most_common(3))
+    if m['rice'] and h['stir_dry'] >= 15 and not options:
+        labels = [name for key, name in [('chicken','鶏肉'),('egg','卵')] if h[key] > 0]
+        fallback = ('と'.join(labels)+'の' if labels else '')+'炒めご飯'
     title = options[0]['name'] if options and (len(options)==1 or
             options[0]['points'] > options[1]['points']) else fallback
     return title, options
@@ -204,7 +227,9 @@ def run(text, pieces=False):
         path = Path(tmp)/'lab.mouth'
         path.write_text('\n'.join(compile_trials(trials, pieces)))
         groups, snapshots = split_output(engine.physics(path, kitchen=True))
+    requested = pieces
     for i, trial in enumerate(trials):
+        pieces = requested or trial.pan is not None
         m, h = Counter(), Counter()
         last_hot = 0.
         previous = {}
@@ -231,16 +256,26 @@ def run(text, pieces=False):
                     keys = liquid if token == 'main' else [trial[int(token[1:])][1]]
                     part['inputs'] = keys.copy()
                     delta = part['hot_s'] - previous.get(token, 0)
+                    fried = part['fry_s'] - previous.get(token+'f', 0)
+                    previous[token+'f'] = part['fry_s']
                     previous[token] = part['hot_s']
                     for key in keys:
                         role = ROLES.get(key, key)
+                        exposure[role+'_fry'] = max(exposure[role+'_fry'], fried)
                         exposure[role] = max(exposure[role], delta)
+                if trial.pan:
+                    phase['pan']['config'] = trial.pan
                 if r['mass_mg'] + phase['vapor_mg'] != total:
                     raise RuntimeError('鍋の質量が一致しません')
                 hot = max(exposure['rice'], exposure['grain'])
             if op == 'add':
                 m[ROLES.get(a, a)] += b
-            elif op == 'heat':
+            elif op in ('heat', 'fire'):
+                frying = hot
+                if op == 'fire':
+                    pan = phase['pan']
+                    b = pan['temp_C']
+                    frying = min(exposure.get('rice_fry', 0) + exposure.get('grain_fry', 0), hot)
                 for key in ('egg', 'chicken', 'ketchup'):
                     if m[key]:
                         h[key] += exposure[key] if pieces else hot
@@ -250,11 +285,13 @@ def run(text, pieces=False):
                     h['saute'] += exposure['potato'] if pieces else hot
                 if c >= .3 and m['egg']:
                     h['scramble'] += exposure['egg'] if pieces else hot
+                if op=='fire' and c>=.3 and r['fat']>.018 and r['water']<.75 and phase['vapor_mg']>0:
+                    h['stir_dry'] += hot
                 if hot > 0 and (m['rice'] or m['grain']):
-                    if b >= 145 and c >= .3 and r['fat'] > .018 and r['water'] < .75:
-                        h['fry'] += hot
+                    if (op == 'fire' or b >= 145) and c >= .3 and r['fat'] > .018 and r['water'] < .75:
+                        h['fry'] += frying
                         if m['grain'] and not m['water'] and m['oil']:
-                            h['toast'] += hot
+                            h['toast'] += frying
                     if 85 <= b <= 120 and m['water']:
                         h['boil'] += hot
                         if h['toast'] >= 15:
@@ -297,6 +334,9 @@ if __name__ == '__main__':
                       f"{r['temp']:.1f}℃ 水分{r['water']:.1%} 糊化{r['gel']:.1%}",
                       ' / '.join(x['name']+' → '+'、'.join(x['reasons']) for x in item['candidates']))
 
+                if 'pan' in item:
+                    pan = item['pan']
+                    print(f"  鍋 {pan['temp_C']:.1f}℃ 食材への正味伝熱 {pan['food_J']/1000:.2f} kJ")
                 for part in item.get('parts', []):
                     print(' ', '+'.join(part['inputs']) or '肉汁',
                           f"{part['mass_mg']/1000:.3f}g 表面{part['shell_C']:.1f}℃ "

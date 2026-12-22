@@ -1,0 +1,31 @@
+pan iron 185 1.2 26
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add jp17063 0.5
+fire 75 1600 0.85
+---
+pan aluminum 185 1.2 26
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add jp17063 0.5
+fire 75 1600 0.85
+---
+pan iron 185 1.2 26
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add jp17063 0.5
+fire 75 4500 0.85
+---
+pan iron 185 1.2 26
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add jp17063 0.5
+fire 75 1600 0.05
