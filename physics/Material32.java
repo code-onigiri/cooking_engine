@@ -4,6 +4,21 @@
 class Material32 extends PanLayers31 {
     // A symmetric slab split along its mid-plane. Cells still contain the
     // combined inventory of both identical halves, ordered cut face -> skin.
+    // Constant mean density, isotropic deformation in material coordinates.
+    // radius is the reference path (also the whole path after splitting).
+    boolean deform;
+    final long initialMg;
+    double scale=1;
+    double path(){return radius*scale;}
+    @Override void finish(Forge24.Body b,double dt,double prev){
+        super.finish(b,dt,prev);
+        if(!deform)return;
+        scale=cbrt(b.mass()/(double)initialMg);
+        b.mm=path()*(face==null?2000:1000);
+        // k A / dx scales as scale^2 / scale. Capacity already follows mass.
+        for(int i=1;i<n;i++)
+            conductance[i]=baseCapacity*alpha*scale/(radius*radius*.5*(volume[i-1]+volume[i]));
+    }
     String face;
     double cutTime, cutJ, vaporCarry;
     double[] dripCarry;
@@ -65,7 +80,7 @@ class Material32 extends PanLayers31 {
         }
         // Drain the same physical depth regardless of mesh spacing.
         // The 1 mm active depth and 0.023/s rate are scenario parameters.
-        double remaining=min(.7,.001/radius);
+        double remaining=min(.7,.001/path());
         for(int i=0;i<n-1&&remaining>0;i++){
             double fraction=min(1,remaining/volume[i]);
             drain(i,fraction,b,bath,dt);
@@ -96,6 +111,7 @@ class Material32 extends PanLayers31 {
     boolean reverse;
     Material32(Forge24.Body b,int layers){
         super(b,layers);
+        initialMg=b.mass();
         cells=new Forge24.Cell[n];carry=new double[n][4];capacity=new double[n];
         cells[n-1]=b.shell;
         Forge24.Cell src=b.core;
@@ -143,11 +159,11 @@ class Material32 extends PanLayers31 {
     void transfer(int i,double dt){
         Forge24.Cell a=cells[i-1],b=cells[i];
         double wa=a.q[0],wb=b.q[0],sum=wa+wb;
-        double dx=radius*(volume[i-1]+volume[i])*.5;
+        double dx=path()*(volume[i-1]+volume[i])*.5;
         double D=9.2e-10*exp(.018*(min(100,(a.t+b.t)*.5)-20))*(1+.7*(a.soft+b.soft));
         // Interface distance is half the sum of neighbouring widths.
         // The normalized relaxation time also depends on both cell volumes.
-        double dose=D*dt*(1/volume[i-1]+1/volume[i])/(radius*dx);
+        double dose=D*dt*(1/volume[i-1]+1/volume[i])/(path()*dx);
         if(wa>0&&wb>0){
             flux(i,0,5,(a.q[5]*wb-b.q[5]*wa)/sum*Forge24.rate(dose));
             flux(i,1,4,(a.dissolved()*wb-b.dissolved()*wa)/sum*Forge24.rate(.7*dose));
@@ -198,6 +214,7 @@ class Material32 extends PanLayers31 {
     }
     @Override void output(){
         super.output();
+        if(deform)System.out.println("#shape,"+scale+","+path()*(face==null?2000:1000)+","+initialMg*scale*scale/(radius*2000)*(face==null?1:2)+","+initialMg);
         if(face!=null)System.out.println("#cut,"+face+","+cutTime+","+midTemperature()+","+dripMg+","+vaporMg+","+cutJ);
         for(Forge24.Cell c:cells){
             c.validate();

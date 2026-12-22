@@ -663,6 +663,7 @@ public class Forge24 {
     }
     static double weight(Body b){
         // g per mm approximates projected area at unit density.
+        if(b.thermal instanceof Material32 grid&&grid.deform)return .001*b.mass()/b.mm;
         return .001*b.mass()/max(3,b.mm);
     }
     void powerTick(Body[] groups,double watts,double stir,double h){
@@ -768,10 +769,11 @@ public class Forge24 {
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
             }
-            case "couple31","cells32"->{
+            case "couple31","cells32","shape34"->{
                 Body b=body(p[1]);
                 require(area29>0&&b.mm>0&&b.thermal==null);
-                b.thermal=p[0].equals("cells32")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
+                b.thermal=!p[0].equals("couple31")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
+                if(p[0].equals("shape34"))((Material32)b.thermal).deform=true;
             }
             case "setup29"->setup29(p[1],num(p,2),num(p,3),num(p,4));
             case "power29"->power29(num(p,1),num(p,2),num(p,3),dt);
