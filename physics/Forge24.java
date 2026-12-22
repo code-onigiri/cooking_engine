@@ -6,6 +6,14 @@ import static java.lang.Math.*;
 /** Discrete food parcels. The ledger holds actual mg. Air is tracked separately. */
 public class Forge24 {
  static final int W=0,F=1,P=2,S=3,U=4,N=5,R=6,K=7;
+ // Same salt/water convention for environment grids and material cells.
+ static double setStep(double t,double salt,double dt){
+    return rate(dt*(.027*clamp01((t-51+min(4,100*salt))/9)+.12*clamp01((t-63)/14)));
+ }
+ // Relative loss, not a new bound-water inventory. Ground chicken, day zero.
+ static double retentionFactor(double percent){
+    return exp(-.982410281009045*min(2,max(0,percent)));
+ }
  static final double[] cp={.00418,.002,.0017,.00145,.00145,.00145,.00145};
  static final Map<String,double[]> library=new TreeMap<>();
  static double clamp01(double x){return min(1,max(0,x));}
@@ -151,7 +159,7 @@ public class Forge24 {
         double step=q[S]==0?0:(1-gel)*rate(.14*dt*clamp01((t-55)/28)*hydration);
         gel+=step;heat(-step*q[S]*.009);
         double salt=q[N]/(1.+q[W]);
-        if(q[P]>0)den+=(1-den)*rate(dt*(.027*clamp01((t-51+min(4,100*salt))/9)+.12*clamp01((t-63)/14)));
+        if(q[P]>0)den+=(1-den)*setStep(t,salt,dt);
         soft+=(1-soft)*rate(.003*dt*clamp01((t-70)/25)*hydration);
         double dry=clamp01(1-q[W]/(.65*mass()+1));
         brown+=dt*dry*clamp01((t-108)/55)*clamp01((q[P]+q[S]+q[U]*3.)/(1+mass()*.15));
@@ -367,6 +375,8 @@ public class Forge24 {
             double muscle=clamp01((q(P)/(double)mass()-.10)*12)*clamp01(1-4.*q(S)/mass());
             double denature=(a.q[P]*a.den+b.q[P]*b.den)/(1.+q(P));
             double shrink=muscle*denature*clamp01((b.t-46)/34);
+            if(thermal instanceof Material32 m&&m.axis!=0)
+                shrink*=retentionFactor(100.*q(N)/mass());
             double free=max(0,.37*shrink*(q(W)+released+evaporated)-released-evaporated);
             long loss=count(10,free*rate(dt*.023*(.5+fac)));
             if(loss>0){
@@ -769,11 +779,14 @@ public class Forge24 {
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
             }
-            case "couple31","cells32","shape34"->{
+            case "couple31","cells32","shape34","plane35","normal35"->{
                 Body b=body(p[1]);
                 require(area29>0&&b.mm>0&&b.thermal==null);
                 b.thermal=!p[0].equals("couple31")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
-                if(p[0].equals("shape34"))((Material32)b.thermal).deform=true;
+                if(b.thermal instanceof Material32 m){
+                    m.axis=p[0].equals("plane35")?1:p[0].equals("normal35")?2:0;
+                    m.deform=m.axis!=0||p[0].equals("shape34");
+                }
             }
             case "setup29"->setup29(p[1],num(p,2),num(p,3),num(p,4));
             case "power29"->power29(num(p,1),num(p,2),num(p,3),dt);
@@ -1206,6 +1219,10 @@ public class Forge24 {
     }
  }
  public static void main(String[] args)throws Exception{
+    if(args.length==1 && args[0].equals("--retention35")){
+        for(int pct=0;pct<=3;pct++)System.out.println(retentionFactor(pct));
+        return;
+    }
     load24();
     Mechanics19.table=Mechanics19.read("wheat19.csv");
     for(String file:new String[]{"materials24.csv","mext27.csv"}){

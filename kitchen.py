@@ -41,6 +41,7 @@ class Trial(list):
     layers = 0
     cells = False
     shrink = False
+    fiber = None
     grid = None
     pan = None
 
@@ -64,6 +65,9 @@ def parse(text):
             case ['env', sec, temp, h] if trial and trial.grid:
                 trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
             case ['pan', metal, temp, kg, cm, *extra] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+                if len(extra)==3 and extra[1]=='cells' and extra[2] in ('plane','normal'):
+                    trial.fiber=extra[2]
+                    extra[2]='shrink'
                 if len(extra)==3 and extra[1:]==['cells','shrink']:
                     trial.shrink=True
                     extra.pop()
@@ -153,8 +157,8 @@ def compile_trials(trials, pieces=False):
                     if trial.cells and b*1000<10*trial.layers:
                         raise ValueError('多層の固形食材は1層あたり10 mg以上を指定してください')
                     mode = 'cells32' if trial.cells else 'couple31'
-                    if trial.shrink and ROLES.get(a,a) in ('chicken','pork','beef'):
-                        mode='shape34'
+                    if trial.shrink and ROLES.get(a,a) in ('chicken','pork','beef','jp11127'):
+                        mode=trial.fiber+'35' if trial.fiber else 'shape34'
                     yield f'{mode} {target} {trial.layers}'
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
@@ -197,6 +201,11 @@ def split_output(raw):
                                          trace=[])
         elif line.startswith('#input,'):
             snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#dose,'):
+            snapshots[-1]['parts'][-1]['thermal']['dose']=list(map(float,line.split(',')[1:]))
+        elif line.startswith('#fiber,'):
+            snapshots[-1]['parts'][-1]['shape'].update(zip(
+                ('axis','cross','along','area_scale'),map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#shape,'):
             part=snapshots[-1]['parts'][-1]
             part['shape']=dict(zip(('scale','mm','footprint_mm2','initial_mg'),
@@ -315,6 +324,7 @@ def compact_pan(trial):
     out.layers = trial.layers
     out.cells = trial.cells
     out.shrink = trial.shrink
+    out.fiber = trial.fiber
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
@@ -382,6 +392,21 @@ def audit_phase(phase):
         raise RuntimeError('熱収支が一致しません')
 
 
+def yield_diagnostic(part,grid,stages):
+    """Estimate exudate in a closed bag. Never modify the cell ledger."""
+    th=part['thermal']
+    if not stages or grid[0]!=1 or len(set(s[2:] for s in stages))!=1:
+        return
+    temp=stages[0][2]
+    seconds=math.fsum(s[1] for s in stages)
+    key=part['inputs'][0]
+    lo,hi,base,slope=th['dose']
+    if key=='chicken' and 60<=temp<=70 and 3600<=seconds<=10800:
+        th['bag_loss_pct']=13.601139989196973*lo+12.37597474646407*hi
+    if key in ('pork','jp11127') and grid[1]==10 and 50<=temp<=60 and 43200<=seconds<=86400:
+        th['bag_loss_pct']=14.500000310606*base+7.200000093752823*slope
+
+
 def run(text, pieces=False, compact=False):
     trials = parse(text)
     trials = [compact_pan(t) if compact or t.layers else t for t in trials]
@@ -428,6 +453,9 @@ def run(text, pieces=False, compact=False):
                     token = part['token']
                     keys = liquid if token == 'main' else [trial[int(token[1:])][1]]
                     part['inputs'] = keys.copy()
+                    if trial.grid and 'thermal' in part:
+                        start=int(token[1:])+1
+                        yield_diagnostic(part,trial.grid,[s for s in trial[start:j+1] if s[0]=='env'])
                     delta = part['hot_s'] - previous.get(token, 0)
                     fried = part['fry_s'] - previous.get(token+'f', 0)
                     previous[token+'f'] = part['fry_s']
@@ -447,6 +475,8 @@ def run(text, pieces=False, compact=False):
                                 g=part['shape']
                                 if abs(g['mm']*g['footprint_mm2']-part['mass_mg'])>1e-5:
                                     raise ValueError('形状と質量が一致しません')
+                                if 'axis' in g and abs(g['area_scale']*g['scale']-part['mass_mg']/g['initial_mg'])>1e-10:
+                                    raise ValueError('異方性の体積比が一致しません')
                                 th['diameter_mm']=part['mm']=g['mm']
                             if 'cut' in part:
                                 part['core_C']=part['cut']['mid_C']

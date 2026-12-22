@@ -41,12 +41,14 @@ class Lab(BaseHTTPRequestHandler):
             trials = parse(text)
             if len(trials) > 8 or sum(len(t) for t in trials) > 64 or sum(
                     a*(10 if op=="fire" or b > 105 else 1) for t in trials for op,a,b,c in t
-                    if op not in ('add','cut')) > 40000:
+                    if op not in ('add','cut','env')) > 40000:
                 raise ValueError('比較は8条件、計64操作までです。長時間の実験はCLIを使ってください')
             for trial in trials:
                 if trial.grid:
                     _, _, layers, step = trial.grid
                     work = sum(a/step for op,a,_,_ in trial if op=='env')
+                    if sum(a for op,a,_,_ in trial if op=='env')>86400:
+                        raise ValueError('湯浴は1条件24時間までです')
                     if work*layers*sum(op=='add' for op,*_ in trial)>5000000:
                         raise ValueError('刻みを大きくするか層数を減らしてください')
             data = json.dumps(list(run(text, pieces=True)), ensure_ascii=False, allow_nan=False)

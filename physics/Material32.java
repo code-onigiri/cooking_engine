@@ -4,20 +4,37 @@
 class Material32 extends PanLayers31 {
     // A symmetric slab split along its mid-plane. Cells still contain the
     // combined inventory of both identical halves, ordered cut face -> skin.
-    // Constant mean density, isotropic deformation in material coordinates.
+    // Constant mean density, isotropic or fiber-weighted deformation in material coordinates.
     // radius is the reference path (also the whole path after splitting).
     boolean deform;
     final long initialMg;
+    int axis; // 1 fibers in pan plane, 2 fibers along thickness
+    double transverse, longitudinal, areaScale=1;
     double scale=1;
     double path(){return radius*scale;}
     @Override void finish(Forge24.Body b,double dt,double prev){
         super.finish(b,dt,prev);
         if(!deform)return;
-        scale=cbrt(b.mass()/(double)initialMg);
+        double ratio=b.mass()/(double)initialMg;
+        scale=cbrt(ratio);
+        if(axis!=0){
+            double cross=0,along=0;
+            for(int i=0;i<n;i++){
+                cross+=volume[i]*cells[i].den*Forge24.clamp01((cells[i].t-50)/15);
+                along+=volume[i]*cells[i].den*Forge24.clamp01((cells[i].t-70)/5);
+            }
+            transverse=max(transverse,cross);
+            longitudinal=max(longitudinal,along);
+            // Relative log strain from beef block CSA and length. Normalize to
+            // measured inventory volume, so denaturation never deletes mass.
+            double x=-log1p(-.22*transverse),y=-log1p(-.25*longitudinal);
+            if(x+y>0 && ratio<1)scale=pow(ratio,(axis==1?.5*x:y)/(x+y));
+        }
+        areaScale=axis==0?scale*scale:ratio/scale;
         b.mm=path()*(face==null?2000:1000);
-        // k A / dx scales as scale^2 / scale. Capacity already follows mass.
+        // k A / dx. Capacity already follows mass.
         for(int i=1;i<n;i++)
-            conductance[i]=baseCapacity*alpha*scale/(radius*radius*.5*(volume[i-1]+volume[i]));
+            conductance[i]=baseCapacity*alpha*(axis==0?scale:areaScale/scale)/(radius*radius*.5*(volume[i-1]+volume[i]));
     }
     String face;
     double cutTime, cutJ, vaporCarry;
@@ -91,6 +108,7 @@ class Material32 extends PanLayers31 {
         Forge24.Cell a=cells[i];
         double muscle=Forge24.clamp01((a.q[2]/(double)a.mass()-.10)*12)*Forge24.clamp01(1-4.*a.q[3]/a.mass());
         double free=max(0,a.q[0]-a.bound());
+        if(axis!=0)muscle*=Forge24.retentionFactor(100.*a.q[5]/a.mass());
         dripCarry[i]+=free*muscle*a.den*Forge24.rate(.023*dt*fraction);
         long water=min((long)free,(long)dripCarry[i]);
         dripCarry[i]-=floor(dripCarry[i]);
@@ -214,7 +232,8 @@ class Material32 extends PanLayers31 {
     }
     @Override void output(){
         super.output();
-        if(deform)System.out.println("#shape,"+scale+","+path()*(face==null?2000:1000)+","+initialMg*scale*scale/(radius*2000)*(face==null?1:2)+","+initialMg);
+        if(deform)System.out.println("#shape,"+scale+","+path()*(face==null?2000:1000)+","+initialMg*areaScale/(radius*2000)*(face==null?1:2)+","+initialMg);
+        if(axis!=0)System.out.println("#fiber,"+axis+","+transverse+","+longitudinal+","+areaScale);
         if(face!=null)System.out.println("#cut,"+face+","+cutTime+","+midTemperature()+","+dripMg+","+vaporMg+","+cutJ);
         for(Forge24.Cell c:cells){
             c.validate();

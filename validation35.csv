@@ -1,0 +1,55 @@
+group,condition,unit,observed,predicted,error
+time_check,chicken 60C 1h 25mm h=95,pp,6.58,5.9909,-0.5891
+time_check,chicken 60C 2h 25mm h=95,pp,11.7,11.81009,0.11009
+fit,chicken 60C 3h 25mm h=95,pp,13.2,13.2,0.0
+time_check,chicken 70C 1h 25mm h=95,pp,17.3,13.09574,-4.20426
+time_check,chicken 70C 2h 25mm h=95,pp,22.4,22.95333,0.55333
+fit,chicken 70C 3h 25mm h=95,pp,25.3,25.3,0.0
+pork_external,jp11127 50C 12h 10mm h=95,pp,14.5,0.0,-14.5
+slow_fit,jp11127 50C 12h 10mm h=95,pp,14.5,14.5,0.0
+pork_external,jp11127 50C 24h 10mm h=95,pp,11.6,0.0,-11.6
+slow_check,jp11127 50C 24h 10mm h=95,pp,11.6,14.5,2.9
+pork_external,jp11127 55C 12h 10mm h=95,pp,21.1,9.06743,-12.03257
+slow_check,jp11127 55C 12h 10mm h=95,pp,21.1,18.1,-3.0
+pork_external,jp11127 55C 24h 10mm h=95,pp,19.8,9.06743,-10.73257
+slow_check,jp11127 55C 24h 10mm h=95,pp,19.8,18.1,-1.7
+pork_external,jp11127 60C 12h 10mm h=95,pp,21.7,13.60114,-8.09886
+slow_fit,jp11127 60C 12h 10mm h=95,pp,21.7,21.7,0.0
+pork_external,jp11127 60C 24h 10mm h=95,pp,23.5,13.60114,-9.89886
+slow_check,jp11127 60C 24h 10mm h=95,pp,23.5,21.7,-1.8
+pork_external,jp11127 75C 0.5h 10mm h=95,pp,32.6,11.34096,-21.25904
+sensitivity,chicken 60C 1h 15mm h=95,pp,6.58,8.70725,2.12725
+sensitivity,chicken 60C 2h 15mm h=95,pp,11.7,12.50861,0.80861
+sensitivity,chicken 60C 3h 15mm h=95,pp,13.2,13.35736,0.15736
+sensitivity,chicken 70C 1h 15mm h=95,pp,17.3,17.29566,-0.00434
+sensitivity,chicken 70C 2h 15mm h=95,pp,22.4,24.03913,1.63913
+sensitivity,chicken 70C 3h 15mm h=95,pp,25.3,25.54469,0.24469
+sensitivity,chicken 60C 1h 35mm h=95,pp,6.58,2.36189,-4.21811
+sensitivity,chicken 60C 2h 35mm h=95,pp,11.7,10.24783,-1.45217
+sensitivity,chicken 60C 3h 35mm h=95,pp,13.2,12.78269,-0.41731
+sensitivity,chicken 70C 1h 35mm h=95,pp,17.3,7.76603,-9.53397
+sensitivity,chicken 70C 2h 35mm h=95,pp,22.4,20.55434,-1.84566
+sensitivity,chicken 70C 3h 35mm h=95,pp,25.3,24.65416,-0.64584
+sensitivity,chicken 60C 1h 25mm h=600,pp,6.58,8.58577,2.00577
+sensitivity,chicken 60C 2h 25mm h=600,pp,11.7,12.4804,0.7804
+sensitivity,chicken 60C 3h 25mm h=600,pp,13.2,13.35107,0.15107
+sensitivity,chicken 70C 1h 25mm h=600,pp,17.3,17.13378,-0.16622
+sensitivity,chicken 70C 2h 25mm h=600,pp,22.4,24.00124,1.60124
+sensitivity,chicken 70C 3h 25mm h=600,pp,25.3,25.53624,0.23624
+US_contrast,pork 71 vs 63C 90min 25.4mm,pp,10.04,7.59856,-2.44144
+fat_sensitivity,pork 50C 12h 10mm h=95,pp,14.5,0.0,-14.5
+fat_sensitivity,pork 50C 24h 10mm h=95,pp,11.6,0.0,-11.6
+fat_sensitivity,pork 55C 12h 10mm h=95,pp,21.1,9.06743,-12.03257
+fat_sensitivity,pork 55C 24h 10mm h=95,pp,19.8,9.06743,-10.73257
+fat_sensitivity,pork 60C 12h 10mm h=95,pp,21.7,13.60114,-8.09886
+fat_sensitivity,pork 60C 24h 10mm h=95,pp,23.5,13.60114,-9.89886
+fat_sensitivity,pork 75C 0.5h 10mm h=95,pp,32.6,11.46992,-21.13008
+salt_fit,day 0 NaCl 0%,pp,10.55,10.55,-0.0
+salt_fit,day 0 NaCl 1%,pp,3.95,3.95,-0.0
+salt_check,day 0 NaCl 2%,pp,2.18,1.47891,-0.70109
+salt_check,day 0 NaCl 3%,pp,2.55,1.47891,-1.07109
+salt_external_day,day 3 NaCl 0%,pp,9.6,10.55,0.95
+salt_external_day,day 3 NaCl 1%,pp,1.97,3.95,1.98
+salt_external_day,day 3 NaCl 2%,pp,1.39,1.47891,0.08891
+salt_external_day,day 3 NaCl 3%,pp,2.03,1.47891,-0.55109
+fish_approx,fish 55C 27min 27mm h=600,C,52,51.32948,-0.67052

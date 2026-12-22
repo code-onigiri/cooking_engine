@@ -5,6 +5,9 @@ class Thermal30 {
     final int n, d;
     final double rho, cp, k, alpha, radius;
     final double[] t, volume, conductance, lower, upper, inverse, gel, den;
+    // Diagnostic only: relaxation toward two temperature-dependent yield
+    // components. No removal from the sealed vessel or the mass ledger.
+    double lowDose, highDose, slowBase, slowSlope;
     double surface, energy, elapsed, hit=-1, drift;
     final List<double[]> trace=new ArrayList<>();
 
@@ -70,16 +73,28 @@ class Thermal30 {
             double prev=t[0];
             for(int i=0;i<n;i++)
                 t[i]=(t[i]+(i==0?0:lower[i]*t[i-1]))*inverse[i];
-            double next=ambient;
+            double next=ambient,low=0,high=0,base=0,slope=0;
             for(int i=n-1;i>=0;i--){
                 t[i]+=upper[i]*next;
                 next=t[i];
                 double z=t[i];
-                if(z>51&&b.q(2)>0)
-                    den[i]+=(1-den[i])*Forge24.rate(dt*(.027*Forge24.clamp01((z-51)/9)+.12*Forge24.clamp01((z-63)/14)));
+                if(b.q(2)>0){
+                    den[i]+=(1-den[i])*Forge24.setStep(z,b.q(5)/(1.+b.q(0)),dt);
+                    // Separate empirical slow response. No claim of a
+                    // measured protein reaction below the fast onset.
+                    base+=volume[i]*Forge24.clamp01((z-45)/5);
+                    slope+=volume[i]*Forge24.clamp01((z-50)/10);
+                    low+=volume[i]*den[i]*Forge24.clamp01((z-45)/15);
+                    high+=volume[i]*den[i]*Forge24.clamp01((z-60)/10);
+                }
                 if(z>55&&b.q(3)>0)
                     gel[i]+=(1-gel[i])*Forge24.rate(.14*dt*Forge24.clamp01((z-55)/28)*hydrated);
             }
+            double relax=Forge24.rate(dt/2400);
+            lowDose+=max(0,low-lowDose)*relax;
+            highDose+=max(0,high-highDose)*relax;
+            slowBase+=max(0,base-slowBase)*relax;
+            slowSlope+=max(0,slope-slowSlope)*relax;
             gain+=cap*dt*conductance[n]*(ambient-t[n-1]);
             surface=ambient-(ambient-t[n-1])/(1+h*radius/(2*n*k));
             if(surface>=60)b.hotSeconds+=dt;
@@ -111,6 +126,7 @@ class Thermal30 {
             line.append(",").append(x);
         for(double x:t)line.append(",").append(x);
         System.out.println(line);
+        if(!(this instanceof PanLayers31))System.out.println("#dose,"+lowDose+","+highDose+","+slowBase+","+slowSlope);
         for(double[] row:trace)
             System.out.println("#profile,"+row[0]+","+row[1]+","+row[2]+","+row[3]);
     }
