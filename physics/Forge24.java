@@ -289,11 +289,17 @@ public class Forge24 {
             air+=(target-air)*rate(dt*.016*stir);
         }else air*=exp(-dt*.001*(1-a.den));
     }
+    void removeVapor(Engine e,long m){
+        if(m<=0)return;
+        shell.heat(-2.26*m);
+        e.vaporJ+=m*(2.26+cp[W]*shell.t);
+        shell.q[W]-=m;e.vapor+=m;evaporated+=m;
+    }
     void evaporate(Engine e){
         Cell a=shell;
         if(a.t<=100||a.q[W]==0)return;
         long m=min(a.q[W],(long)((a.t-100)*a.cap()/2.26));
-        if(m>0){a.heat(-2.26*m);a.q[W]-=m;e.vapor+=m;evaporated+=m;}
+        removeVapor(e,m);
     }
     void step(Engine e,Body bath,double temp,double stir,double dt){
         if(mass()==0)return;
@@ -341,7 +347,8 @@ public class Forge24 {
         if(!e.panMode)a.t+=(temp-a.t)*rate(dt*heat*g/max(.1,a.cap()));
         evaporate(e);
         if(mm>0){
-            exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
+            if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
+            else exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
             double saltD=9.2e-10*exp(.018*(min(100,a.t)-20))*(1+damage+1.4*a.soft);
             double r=rate(dt*saltD*1e6*12/(size*size));
             diffuse(a,b,N,7,r);diffuse(a,b,U,8,.7*r);
@@ -446,6 +453,7 @@ public class Forge24 {
                 if(i==S&&amount>0)c.gel+=(v[7]-c.gel)*amount/(c.q[i]+amount);
                 double[] v24=tasteDB.get(key);
                 if(v24!=null)for(int j=0;j<8;j++)c.taste[j]+=v24[j]*amount;
+                freshJ+=amount*(cp[i]*t+(i==S?.009*v[7]:0));
                 c.add(i,amount,t);if(tag>=0)c.tr[tag]+=amount;
                 if(i==P)c.dairy+=amount*v[9];
                 if(i==F)c.cb+=amount*v[10];
@@ -624,6 +632,18 @@ public class Forge24 {
     // first solid first access to the available coating.
     boolean reverse;
     // NIST JANAF at 400 K, cal/mol/K converted to J/kg/K.
+    double freshJ,vaporJ;
+    static double enthalpy(Cell a){
+        return a.cap()*a.t+.009*a.q[S]*a.gel-.33355*a.ice;
+    }
+    double storedJ(){
+        double result=0;
+        for(Body b:all.values())result+=enthalpy(b.shell)+enthalpy(b.core);
+        return result;
+    }
+    double balance(){
+        return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
+    }
     double startT,area29,energyIn,lossJ,foodJ,surfaceHot;
     double[][] trace=new double[0][];
     void setup29(String metal,double preheat,double kg,double diameter){
@@ -659,20 +679,25 @@ public class Forge24 {
             double cap=a.cap();
             double q=(initial-a.t)*cap*rate(h*conductance/cap);
             a.heat(q);qsum+=q;
+            if(b.thermal!=null)b.thermal.energy+=q;
             b.evaporate(this);
             if(a.t>20&&a.q[W]>0){
                 double drive=max(0,pressure(a.t)*a.activity()-.5*pressure(20));
                 double mg=area*drive*5500*(.6+.4*stir)*h;
                 long n=min(a.q[W],min((long)((a.t-20)*a.cap()/2.26),b.count(21,mg)));
-                if(n>0){a.heat(-2.26*n);a.q[W]-=n;vapor+=n;b.evaporated+=n;}
+                b.removeVapor(this,n);
             }
         }
         foodJ+=qsum;panT-=qsum/panCap;
         panMode=true;
         Body bath=groups[0];
         bath.step(this,null,panT,stir,h);
-        for(int i=1;i<groups.length;i++)
-            groups[reverse?groups.length-i:i].step(this,bath,panT,stir,h);
+        for(int i=1;i<groups.length;i++){
+            Body item=groups[reverse?groups.length-i:i];
+            double prev=item.thermal==null?0:item.thermal.t[0];
+            item.step(this,bath,panT,stir,h);
+            if(item.thermal instanceof PanLayers31 grid)grid.finish(item,h,prev);
+        }
         reverse=!reverse;panMode=false;
         clock+=h;
         if(panT>=145)surfaceHot+=h;
@@ -683,13 +708,17 @@ public class Forge24 {
         int n=(int)ceil(seconds/min(.025,dt/10));
         double h=seconds/n;
         trace=new double[min(n,120)+1][3];
+        for(Body item:groups)if(item.thermal!=null)item.thermal.trace.clear();
         int j=0;
         for(int i=0;i<=n;i++){
-            if(i==(int)round(j*(double)n/(trace.length-1)))
+            if(i==(int)round(j*(double)n/(trace.length-1))){
                 trace[j++]=new double[]{clock,panT,vapor};
+                for(Body item:groups)if(item.thermal instanceof PanLayers31 grid)grid.sample(item);
+            }
             if(i<n)powerTick(groups,watts,stir,h);
         }
         require(abs(energyIn-lossJ-foodJ-panCap*(panT-startT))<1e-4);
+        require(abs(balance())<.001);
     }
     void pan28(double seconds,double temp,double stir,double dt){
         require(seconds>0&&seconds<=20000&&temp>=-45&&temp<=500&&stir>=0&&stir<=1);
@@ -718,6 +747,11 @@ public class Forge24 {
                 for(Body b:all.values())if(b.thermal!=null)
                     b.thermal.advance(b,seconds,num(p,2),num(p,3),num(p,4));
                 clock+=seconds;
+            }
+            case "couple31"->{
+                Body b=body(p[1]);
+                require(area29>0&&b.mm>0&&b.thermal==null);
+                b.thermal=new PanLayers31(b,Integer.parseInt(p[2]));
             }
             case "setup29"->setup29(p[1],num(p,2),num(p,3),num(p,4));
             case "power29"->power29(num(p,1),num(p,2),num(p,3),dt);
@@ -874,9 +908,13 @@ public class Forge24 {
     double pieces=0;
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
-        System.out.println("#pan,"+e.panT+","+e.panCap+","+e.energyIn+","+e.lossJ+","+e.foodJ+","+e.surfaceHot);
+        require(abs(e.balance())<.001);
+        System.out.println("#pan,"+e.panT+","+e.panCap+","+e.energyIn+","+e.lossJ+","+e.foodJ+","+e.surfaceHot+","+e.freshJ+","+e.storedJ()+","+e.vaporJ+","+e.balance());
         for(double[] v:e.trace)System.out.println("#point,"+v[0]+","+v[1]+","+v[2]);
         e.trace=new double[0][];
+        StringBuilder totals=new StringBuilder("#input");
+        for(long mg:e.input)totals.append(",").append(mg);
+        System.out.println(totals);
     }
     for(String token:whole?e.all.keySet():Arrays.asList(p[1].split(","))){
         require(seen.add(token));Body b=e.body(token);long m=b.mass();
@@ -890,6 +928,13 @@ public class Forge24 {
                 line.append(",").append(v);
             System.out.println(line);
             if(b.thermal!=null)b.thermal.output();
+            if(e.area29>0){
+                StringBuilder quantities=new StringBuilder("#matter");
+                for(int i=0;i<K;i++)quantities.append(",").append(b.shell.q[i]).append(",").append(b.core.q[i]);
+                quantities.append(",").append(b.shell.gel).append(",").append(b.core.gel)
+                    .append(",").append(b.shell.ice+b.core.ice);
+                System.out.println(quantities);
+            }
             summary[1]+=a.acid+b.core.acid;
             summary[2]+=a.acidGel*m;
             summary[3]+=b.clumps*m;
@@ -1056,9 +1101,11 @@ public class Forge24 {
         System.out.println("256,"+layers+","+stride+","+times[249]+","+times[474]+","+times[494]+","+times[499]);
     }
  }
- static void bench29(){
+ static void bench29(){benchPan(false);}
+ static void benchPan(boolean layered){
     System.out.println("vessels,solids,p50_ms,p95_ms,p99_ms,max_ms");
-    for(int count:new int[]{2,8,32})for(int n:new int[]{16,64,256}){
+    for(int count:layered?new int[]{2,8}:new int[]{2,8,32})
+    for(int n:layered?new int[]{16,64}:new int[]{16,64,256}){
         Engine[] engines=new Engine[n];Body[][] groups=new Body[n][];
         for(int j=0;j<n;j++){
             Engine e=engines[j]=new Engine();
@@ -1067,6 +1114,7 @@ public class Forge24 {
             for(int k=0;k<count;k++)e.add("p"+k,k%2==0?"rice":"chicken",
                 (k%2==0?360.:140.)/count,k%2==0?3:14,20);
             groups[j]=e.all.values().toArray(Body[]::new);
+            if(layered)for(Body b:groups[j])if(b.mm>0)b.thermal=new PanLayers31(b,16);
         }
         double[] times=new double[1000];double sum=0;
         for(int i=-500;i<1000;i++){
@@ -1079,7 +1127,7 @@ public class Forge24 {
             }
             if(i>=0)times[i]=(System.nanoTime()-t)/1e6;
         }
-        sink=sum;for(Engine e:engines)e.audit();
+        sink=sum;for(Engine e:engines){e.audit();require(abs(e.balance())<.001);}
         Arrays.sort(times);
         System.out.println(n+","+count+","+times[499]+","+times[949]+","+times[989]+","+times[999]);
     }
@@ -1154,6 +1202,7 @@ public class Forge24 {
         }
     }
     if(args.length>0&&args[0].equals("phasebench"))benchPhases();
+    else if(args.length>0&&args[0].equals("bench31"))benchPan(true);
     else if(args.length>0&&args[0].equals("bench30"))bench30();
     else if(args.length>0&&args[0].equals("bench29"))bench29();
     else if(args.length>0&&args[0].equals("bench"))bench();

@@ -1,0 +1,42 @@
+pan iron 185 1.2 26 16
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add salt 2
+fire 75 1600 0.85
+---
+pan iron 185 1.2 26 16
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add salt 2
+fire 35 1600 0.85
+fire 40 1600 0.85
+---
+pan iron 185 1.2 26 16
+add rice 90
+add rice 90
+add chicken 70 8
+add oil 12
+add egg 50
+add salt 2
+fire 75 1600 0.85
+---
+pan iron 185 1.2 26 16
+add rice 180
+add chicken 70 8
+add oil 12
+add salt 2
+fire 35 1600 0.85
+add egg 50
+fire 40 1600 0.85
+---
+pan iron 185 1.2 26
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add salt 2
+fire 75 1600 0.85

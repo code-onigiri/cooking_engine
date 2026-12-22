@@ -25,7 +25,7 @@ class Lab(BaseHTTPRequestHandler):
             return self.reply(200, (root/'lab28.html').read_text(), 'text/html')
         if self.path == '/data':
             foods = {k: v.get('name', k) for k, v in FOODS.items()}
-            return self.reply(200, json.dumps([foods, (root/'trials28.txt').read_text(), (root/'trials29.txt').read_text(), (root/'trials30.txt').read_text()]),
+            return self.reply(200, json.dumps([foods, (root/'trials28.txt').read_text(), (root/'trials29.txt').read_text(), (root/'trials30.txt').read_text(), (root/'trials31.txt').read_text()]),
                               'application/json')
         self.reply(404, 'Not found')
 

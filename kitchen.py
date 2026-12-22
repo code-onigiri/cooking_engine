@@ -34,7 +34,11 @@ def number(x, low, high):
     return value
 
 
+COMPONENTS = ('water','fat','protein','starch','sugar','salt','other')
+
+
 class Trial(list):
+    layers = 0
     grid = None
     pan = None
 
@@ -57,7 +61,11 @@ def parse(text):
                 trial.grid = (dimension, mm, int(layers), number(opt[0], .05, 30) if opt else 1.)
             case ['env', sec, temp, h] if trial and trial.grid:
                 trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
-            case ['pan', metal, temp, kg, cm] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+            case ['pan', metal, temp, kg, cm, *extra] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+                if extra:
+                    if len(extra)!=1 or not 2<=int(extra[0])<=64:
+                        raise ValueError('鍋の層数は2〜64の整数です')
+                    trial.layers = int(extra[0])
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
             case ['fire', sec, watts, stir] if trial and trial.pan:
                 trial.append(('fire', number(sec, .01, 3600), number(watts, 0, 10000),
@@ -125,6 +133,8 @@ def compile_trials(trials, pieces=False):
                 if count > 32:
                     raise ValueError('固形食材は1試行32回までです')
                 yield f'add {target} {a} {b} {mm} {c}'
+                if trial.layers and mm:
+                    yield f'couple31 {target} {trial.layers}'
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
             elif op == 'env':
@@ -155,9 +165,18 @@ def split_output(raw):
         elif line.startswith('#profile,'):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
         elif line.startswith('#pan,'):
-            keys = 'temp_C capacity_J_K input_J loss_J food_J hot_s'.split()
+            keys = 'temp_C capacity_J_K input_J loss_J food_J hot_s fresh_J stored_J vapor_J residual_J'.split()
             snapshots[-1]['pan'] = dict(zip(keys, map(float, line.split(',')[1:]), strict=True),
                                          trace=[])
+        elif line.startswith('#input,'):
+            snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#matter,'):
+            raw=line.split(',')[1:]
+            values=list(map(int,raw[:14]))
+            part=snapshots[-1]['parts'][-1]
+            part['shell_gel'],part['core_gel'],part['ice_mg']=map(float,raw[14:])
+            for i,name in enumerate(('shell_mg','core_mg')):
+                part[name]=dict(zip(COMPONENTS,values[i::2],strict=True))
         elif line.startswith('#point,'):
             snapshots[-1]['pan']['trace'].append(list(map(float, line.split(',')[1:])))
         elif line.startswith('#part,'):
@@ -247,16 +266,17 @@ def classify(m, h, r):
 
 
 def compact_pan(trial):
-    """Coalesce equal solid additions only within a single unheated batch."""
+    """Coalesce equal additions within a batch. Legacy mode merges solids only."""
     if not trial.pan:
         return trial
     out = Trial()
     out.pan = trial.pan
+    out.layers = trial.layers
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
             seen.clear()
-        elif thickness(key):
+        elif trial.layers or thickness(key):
             prior = seen.get((key,t))
             if prior is not None:
                 mg = int(out[prior][2]*1000+.5) + int(g*1000+.5)
@@ -268,10 +288,41 @@ def compact_pan(trial):
     return out
 
 
+def audit_phase(phase):
+    actual=Counter(water=phase['vapor_mg'])
+    stored=0.
+    cp=dict(zip(COMPONENTS,(.00418,.002,.0017,.00145,.00145,.00145,.00145)))
+    for p in phase['parts']:
+        shell,core=p['shell_mg'],p['core_mg']
+        if sum(shell.values())+sum(core.values())!=p['mass_mg']:
+            raise RuntimeError('食材群と各成分の質量が一致しません')
+        ts,tc=p['shell_C'],p['core_C']
+        if 'thermal' in p:
+            profile=p['thermal']['temperatures']
+            if ts!=profile[-1] or tc!=profile[0]:
+                raise RuntimeError('表面または中心温度と多層データが一致しません')
+            tc=math.fsum(profile[:-1])/(len(profile)-1)
+        p['core_mean_C']=tc
+        for zone,temp,gel in ((shell,ts,p['shell_gel']),(core,tc,p['core_gel'])):
+            stored+=temp*math.fsum(cp[k]*mg for k,mg in zone.items())+.009*zone['starch']*gel
+        stored-=.33355*p['ice_mg']
+        actual.update(shell)
+        actual.update(core)
+    if any(actual[k]!=mg for k,mg in phase['input_mg'].items()):
+        raise RuntimeError('成分ごとの収支が一致しません')
+    pan=phase['pan']
+    pan['projection_error_J']=stored-pan['stored_J']
+    if not abs(pan['projection_error_J'])<.001:
+        raise RuntimeError('温度分布から求めた熱量が一致しません')
+    delta=pan['capacity_J_K']*(pan['temp_C']-pan['config'][1])
+    error=pan['fresh_J']+pan['input_J']-pan['loss_J']-delta-pan['stored_J']-pan['vapor_J']
+    if not abs(error)<.001:
+        raise RuntimeError('熱収支が一致しません')
+
+
 def run(text, pieces=False, compact=False):
     trials = parse(text)
-    if compact:
-        trials = [compact_pan(trial) for trial in trials]
+    trials = [compact_pan(t) if compact or t.layers else t for t in trials]
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'lab.mouth'
         path.write_text('\n'.join(compile_trials(trials, pieces)))
@@ -282,6 +333,7 @@ def run(text, pieces=False, compact=False):
         m, h = Counter(), Counter()
         last_hot = 0.
         previous = {}
+        run_key = None
         phase = {}
         liquid = []
         total = 0
@@ -300,6 +352,16 @@ def run(text, pieces=False, compact=False):
                     total += int(b*1000+.5)
                     if not trial.grid and not thickness(a):
                         liquid.append(a)
+                # Re-evaluate a continuous firing interval from its true start.
+                # Inspection points must not change the recipe history.
+                if op == 'fire':
+                    if run_key != (b,c):
+                        prior_history, prior_clocks = h.copy(), previous.copy()
+                    else:
+                        h, previous = prior_history.copy(), prior_clocks.copy()
+                    run_key = (b,c)
+                else:
+                    run_key = None
                 for part in phase['parts']:
                     token = part['token']
                     keys = liquid if token == 'main' else [trial[int(token[1:])][1]]
@@ -314,6 +376,14 @@ def run(text, pieces=False, compact=False):
                         exposure[role] = max(exposure[role], delta)
                 if trial.pan:
                     phase['pan']['config'] = trial.pan
+                    phase['pan']['layers'] = trial.layers
+                    for part in phase['parts']:
+                        if 'thermal' in part:
+                            th=part['thermal']
+                            th['direct_pan_J']=th.pop('energy_J')
+                            if op=='add':
+                                th['trace']=[]
+                    audit_phase(phase)
                 if r['mass_mg'] + phase['vapor_mg'] != total:
                     raise RuntimeError('鍋の質量が一致しません')
                 hot = max(exposure['rice'], exposure['grain'])
@@ -386,6 +456,7 @@ if __name__ == '__main__':
 
                 if 'pan' in item:
                     pan = item['pan']
+                    print(f"  収支差 {pan['residual_J']:.3e} J 蒸発 {item['vapor_mg']} mg")
                     print(f"  鍋 {pan['temp_C']:.1f}℃ 食材への正味伝熱 {pan['food_J']/1000:.2f} kJ")
                 for part in item.get('parts', []):
                     print(' ', '+'.join(part['inputs']) or '肉汁',
