@@ -4,7 +4,7 @@ root=Path(__file__).resolve().parent
 data=(root/'results40.json').read_text()
 assert len(loads(data))==38
 html="""<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1">
-<title>鍋から一口まで ｜ Cooking Engine 4.0 α</title>
+<title>鍋から一口まで ｜ Cooking Engine 4.0 α2</title>
 <style>
 *{box-sizing:border-box}body{background:#f7f5ee;color:#163d38;margin:0;font:15px/1.7 system-ui;font-variant-numeric:tabular-nums}
 header{background:#143e38;color:white;padding:26px max(5vw,calc((100vw - 1090px)/2))}
@@ -19,7 +19,7 @@ li{background:#f3f5ef;padding:10px;border-radius:8px}strong{display:block;font-s
 svg{display:block;width:100%;background:#f4f7f6;border-radius:8px}pre{background:#123b35;color:#fff;padding:12px;white-space:pre-wrap;font-size:13px}
 details{margin-top:14px}summary{cursor:pointer}#pick{display:none}
 @media(max-width:760px){aside{display:none}main{display:block}#pick{display:block;margin-bottom:12px}section{padding:14px}}
-</style><header><small>COOKING ENGINE　 /　 4.0 α</small><h1>鍋から一口まで</h1>38品・200工程　｜　調理と口内変化の試算</header>
+</style><header><small>COOKING ENGINE　 /　 4.0 α2</small><h1>鍋から一口まで</h1>38品・200工程　｜　調理と口内変化の試算</header>
 <main><aside id=list></aside><section><select id=pick aria-label="料理"></select><h2 id=title></h2><div id=detail></div>
 <h3>口の中の変化</h3><select id=metric aria-label="指標"><option value=2>粒子面積 mm²</option><option value=3>放出された塩分 %</option><option value=4>うま味相当濃度 g/100 g</option><option value=1>温度 ℃</option></select>
 <svg viewBox="0 0 600 145" id=plot></svg><input id=cursor type=range min=0 step=1 aria-label="経過時点">

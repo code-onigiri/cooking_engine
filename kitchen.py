@@ -123,6 +123,8 @@ def parse(text):
                 if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
                     raise ValueError('whip は10℃の生クリーム単独に対応します')
                 trial.append(('whip',number(sec,1,3599),0,0))
+            case ['toss', hz, fraction, rise] if trial.meal40 and trial and not trial.covered37:
+                trial.append(('toss',number(hz,0,5),number(fraction,0,1),number(rise,0,300)))
             case ['press', load] if trial.water36 and trial:
                 trial.append(('press',number(load,0,100),0,0))
             case ['fire', sec, watts, stir] if trial and trial.pan:
@@ -215,6 +217,8 @@ def compile_trials(trials, pieces=False):
                 yield f'knead main {c} {a} {b}'
             elif op == 'whip':
                 yield f'whip main {a}'
+            elif op == 'toss':
+                yield f'toss402 {a} {b} {c}'
             elif op == 'press':
                 yield f'press36 {a}'
             elif op == 'cut':
@@ -253,6 +257,10 @@ def split_output(raw):
                                                           temperatures=values[10:], trace=[])
         elif line.startswith('#profile,'):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
+        elif line.startswith('#contact402,'):
+            snapshots[-1]['contact402']=dict(zip(
+                'seconds baseline_m2s contact_m2s exposed_m2s lifted_m2s'.split(),
+                map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#pan,'):
             keys = 'temp_C capacity_J_K input_J loss_J food_J hot_s fresh_J stored_J vapor_J residual_J'.split()
             snapshots[-1]['pan'] = dict(zip(keys, map(float, line.split(',')[1:]), strict=True),
@@ -575,7 +583,7 @@ def run(text, pieces=False, compact=False):
                                 part['core_C']=part['cut']['mid_C']
                                 th['diameter_mm']=part['mm']
                                 th['face_t90_s']=th.pop('t90_s')
-                            if op in ('add','cut','press'):
+                            if op in ('add','cut','press','toss'):
                                 th['trace']=[]
                     audit_phase(phase)
                     if trial.flow37:

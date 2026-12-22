@@ -237,7 +237,7 @@ public class Forge24 {
         }
     }
     Cell shell=new Cell(),core=new Cell();
-    double hotSeconds,frySeconds;
+    double hotSeconds,frySeconds,contactDuty=1;
     double simmer40;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
     double[] residual=new double[22];
@@ -428,7 +428,7 @@ public class Forge24 {
         texture(dt,temp);
         if(e.meal40&&in&&l.q[W]>0&&l.t>=85&&l.t<=105&&a.t>=60)simmer40+=dt;
         if(a.t>=60)hotSeconds+=dt;
-        if(a.t>=60&&e.panMode&&e.panT>=145)frySeconds+=dt;
+        if(a.t>=60&&e.panMode&&e.panT>=145)frySeconds+=dt*contactDuty;
         if(q(S)>0){
             double t=mm>0?b.t:a.t;
             retro+=(1-retro)*rate(dt*.00003*clamp01((30-t)/25)*max(a.gel,b.gel));
@@ -678,6 +678,14 @@ public class Forge24 {
         return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
     }
     boolean meal40;
+    double hz402, fraction402, rise402;
+    double elapsed402, base402, touch402, open402, airborne402;
+    // Expected union of independently placed small pieces. Continuous bath
+    // and intact slabs retain the old boundary. Bath depth damps lift.
+    double loose402(Body b, Body bath){
+        if(!meal40||b==bath||b.mm<=0)return 0;
+        return clamp01((10-b.mm)/4)*clamp01(1-bath.q(W)*1e-9/(area29*b.mm*.001));
+    }
     boolean covered37;
     double load36;
     double startT,area29,energyIn,lossJ,foodJ,surfaceHot;
@@ -703,6 +711,14 @@ public class Forge24 {
         for(Body b:groups)total+=weight(b);
         require(total>0);
         double footprint=min(area29,total*.001);
+        double loose=0;
+        if(meal40)for(Body b:groups)loose+=weight(b)*loose402(b,groups[0]);
+        double lambda=loose*.001/area29;
+        double union=loose>0?-expm1(-lambda)/lambda:1;
+        // Normalize against the old already capped area, avoiding double shading.
+        double packed=min(1,union*total*.001/footprint);
+        double flight=fraction402*min(1,hz402*sqrt(8*rise402*.001/9.80665));
+        elapsed402+=h;base402+=h*footprint;
         double loss=4*(panT-20)*area29/.05;
         energyIn+=watts*h;lossJ+=loss*h;
         panT+=(watts-loss)*h/panCap;
@@ -712,6 +728,13 @@ public class Forge24 {
             Cell a=b.shell;
             if(a.mass()==0)continue;
             double area=footprint*weight(b)/total;
+            double movable=loose402(b,groups[0]);
+            double top=area*(1-movable+movable*packed);
+            double lifted=area*movable*packed*flight;
+            double exposed=top+lifted;
+            b.contactDuty=area>0?(top-lifted)/area:0;
+            area=top-lifted;
+            touch402+=area*h;open402+=exposed*h;airborne402+=lifted*h;
             if(b.thermal instanceof Material32 grid&&grid.face!=null){
                 boolean down=grid.face.equals("down");
                 double share=down?1-.5*stir:.5*stir;
@@ -719,9 +742,9 @@ public class Forge24 {
                 double cap=cut.cap();
                 double input=(initial-cut.t)*cap*rate(h*area*share*1250*(.55+.65*stir)/cap);
                 cut.heat(input);qsum+=input;grid.cutJ+=input;grid.energy+=input;
-                if(!covered37||cut.t>100)grid.vent(this,area*(1-share),h,stir);
+                if(!covered37||cut.t>100)grid.vent(this,exposed*(1-share),h,stir);
                 grid.project(b);
-                area*=1-share;
+                area*=1-share;exposed*=meal40?share:1-share;
             }
             double conductance=area*1250*(.55+.65*stir);
             double cap=a.cap();
@@ -731,7 +754,7 @@ public class Forge24 {
             b.evaporate(this);
             if(!covered37&&a.t>20&&a.q[W]>0){
                 double drive=max(0,pressure(a.t)*a.activity()-.5*pressure(20));
-                double mg=area*drive*5500*(.6+.4*stir)*h;
+                double mg=exposed*drive*5500*(.6+.4*stir)*h;
                 if(b.thermal instanceof Material32 m&&m.water!=null)
                     mg*=1-clamp01(groups[0].q(W)/(double)b.mass());
                 long n=min(a.q[W],min((long)((a.t-20)*a.cap()/2.26),b.count(21,mg)));
@@ -802,6 +825,10 @@ public class Forge24 {
                 Body b=body(p[1]);
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
+            }
+            case "toss402"->{
+                hz402=num(p,1);fraction402=num(p,2);rise402=num(p,3);
+                require(meal40&&!covered37&&hz402>=0&&hz402<=5&&fraction402>=0&&fraction402<=1&&rise402>=0&&rise402<=300);
             }
             case "meal40"->meal40=true;
             case "cover37"->covered37=true;
@@ -983,6 +1010,7 @@ public class Forge24 {
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
+        if(e.meal40)System.out.println("#contact402,"+e.elapsed402+","+e.base402+","+e.touch402+","+e.open402+","+e.airborne402);
         System.out.println("#pan,"+e.panT+","+e.panCap+","+e.energyIn+","+e.lossJ+","+e.foodJ+","+e.surfaceHot+","+e.freshJ+","+e.storedJ()+","+e.vaporJ+","+e.balance());
         for(double[] v:e.trace)System.out.println("#point,"+v[0]+","+v[1]+","+v[2]);
         e.trace=new double[0][];
