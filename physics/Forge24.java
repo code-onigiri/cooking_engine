@@ -240,6 +240,8 @@ public class Forge24 {
     double hotSeconds,frySeconds,contactDuty=1,turnRate,orientation=1;
     String lastFace;
     double otherPatch=20;
+    String layerId;
+    Engine.Link407 above,below;
     int placed=-1;
     int family=-1;
     double dewCarry,bridgeCarry,saltCarry,sugarCarry;
@@ -333,7 +335,7 @@ public class Forge24 {
         if(mass()==0)return;
         Cell a=shell,b=core;
         Water36 water36=thermal instanceof Material32 m36?m36.water:null;
-        boolean in=bath!=null&&bath!=this&&bath.mass()>0;
+        boolean in=below==null&&bath!=null&&bath!=this&&bath.mass()>0;
         Cell l=in?bath.shell:null;
         double size=max(.1,mm),fac=active(),g=mass()*.001;
         double phi=pores()/(pores()+g/1.14);
@@ -386,7 +388,10 @@ public class Forge24 {
         if(mm>0){
             if(thermal instanceof Material32 layers&&layers.face!=null)
                 layers.contact(this,bath.shell,dt,stir);
-            if(water36!=null)water36.step(this,bath.shell,dt,e.load36);
+            if(water36!=null){
+                if(below==null)water36.step(this,bath.shell,dt,e.load36);
+                else water36.prepare(dt,e.load36);
+            }
             if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
             else exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
             if(!(thermal instanceof Material32)){
@@ -743,6 +748,97 @@ static class Rings404 {
 }
 
     Rings404 rings;
+    // A link represents one interface, not an additional mass inventory.
+    static final class Link407 {
+        Body lower,upper;
+        double strength,joules,carry,saltCarry,sugarCarry;
+        long water,salt,sugar;
+        boolean active=true;
+        Link407(Body l,Body u){
+            lower=l;upper=u;l.above=this;u.below=this;
+        }
+        void detach(){
+            active=false;lower.above=null;upper.below=null;
+        }
+        void reverse(){
+            Body tmp=lower;lower=upper;upper=tmp;
+            joules=-joules;water=-water;salt=-salt;sugar=-sugar;
+            carry=-carry;saltCarry=-saltCarry;sugarCarry=-sugarCarry;
+        }
+        static double binder(Cell c){
+            double wet=clamp01(c.q[W]/(.35*c.mass()+1));
+            return wet*clamp01((c.q[P]*c.den+c.q[S]*c.gel)/(.15*c.mass()+1));
+        }
+        void update(double h,double stir,double toss){
+            Cell a=lower.shell,b=upper.shell;
+            double area=min(weight(lower),weight(upper))*.001;
+            double hot=clamp01((min(a.t,b.t)-35)/35);
+            double glue=max(binder(a),binder(b));
+            strength+=(1-strength)*rate(h*(.003+.06*hot)*glue*(1-stir)/(1+toss));
+            strength*=exp(-h*(.08*stir+.025*toss));
+            double k=area*(180+320*strength);
+            double reduced=a.cap()*b.cap()/(a.cap()+b.cap());
+            double q=(a.t-b.t)*reduced*rate(h*k/reduced);
+            a.heat(-q);b.heat(q);joules+=q;
+            double x=max(0,a.q[W]-a.bound()-a.ice),y=max(0,b.q[W]-b.bound()-b.ice);
+            double da=max(1,a.mass()-a.q[W]),db=max(1,b.mass()-b.q[W]);
+            carry+=(x*db-y*da)/(da+db)*rate(h*(.008+.022*strength));
+            long request=(long)carry;carry-=request;
+            if(request==0)return;
+            int sign=request>0?1:-1;
+            Cell src=sign==1?a:b,dst=sign==1?b:a;
+            long n=min(abs(request),(long)min(src.mass()-1,sign==1?x:y));
+            if(n<=0)return;
+            double f=sign*n/(double)src.q[W];
+            saltCarry+=f*src.q[N];sugarCarry+=f*src.dissolved();
+            long s=move(src,dst,N,min(max(0,(long)(sign*saltCarry)),src.mass()-n-1));
+            long u=Flow37.dissolved(src,dst,min(max(0,(long)(sign*sugarCarry)),src.mass()-n-1));
+            saltCarry-=(long)saltCarry;sugarCarry-=(long)sugarCarry;
+            salt+=sign*s;sugar+=sign*u;
+            water+=sign*move(src,dst,W,n);
+        }
+    }
+    final ArrayList<Link407> links=new ArrayList<>();
+    Body bottom407,top407;
+    final ArrayList<Body> order407=new ArrayList<>();
+    void restack407(){
+        require(!order407.isEmpty());
+        // Preserve intact interfaces. Broken ones leave their transfers in the ledger.
+        for(int i=1;i<order407.size();i++){
+            Body a=order407.get(i-1),b=order407.get(i);
+            if(a.above==null){
+                require(b.below==null);
+                links.add(new Link407(a,b));
+            }else require(a.above.upper==b);
+        }
+        bottom407=order407.get(0);top407=order407.get(order407.size()-1);
+    }
+    void stack407(String id,boolean under){
+        Body b=body(id);require(auto406&&b.mm>0&&b.layerId==null);
+        b.layerId=id;
+        int pos=under&&bottom407!=null?order407.indexOf(bottom407):order407.size();
+        order407.add(pos,b);
+        if(top407==null)bottom407=top407=b;
+        else if(under){links.add(new Link407(b,bottom407));bottom407=b;}
+        else {links.add(new Link407(top407,b));top407=b;}
+    }
+    void flip407(){
+        require(top407!=null);
+        for(Body b:all.values())if(b.layerId!=null){
+            Link407 old=b.below;b.below=b.above;b.above=old;
+        }
+        for(Link407 l:links)if(l.active)l.reverse();
+        Collections.reverse(order407);
+        top407=order407.get(order407.size()-1);bottom407=top407;
+        while(bottom407.below!=null)bottom407=bottom407.below.lower;
+    }
+    void shear407(double force){
+        require(force>=0&&force<=1);
+        for(Link407 l:links)if(l.active&&(force==1||force>l.strength))l.detach();
+        // New additions land on the component containing the old top.
+        bottom407=top407;
+        while(bottom407!=null&&bottom407.below!=null)bottom407=bottom407.below.lower;
+    }
     boolean spatial,auto406;
     // Keep material cells intact. Once co-located, a family has one shared
     // contact distribution and one thermally coupled surface.
@@ -807,7 +903,7 @@ static class Rings404 {
         for(Body b:groups)total+=weight(b);
         for(Body b:groups){
             Cell a=b.shell;
-            if(a.mass()==0||a.t>=dew||cloudMg<1||enthalpy<=cp[W]*dew)continue;
+            if(b.above!=null||a.mass()==0||a.t>=dew||cloudMg<1||enthalpy<=cp[W]*dew)continue;
             double area=weight(b)*min(.001,area29/total);
             double request=b.dewCarry+5500*area*h*max(0,partial-pressure(a.t));
             b.dewCarry=request-floor(request);
@@ -833,7 +929,8 @@ static class Rings404 {
             double base=footprint*weight(b)/total;
             double top=base*(1-mobile+mobile*packed);
             double lifted=base*mobile*packed*flight;
-            b.contactArea=top-lifted;b.airArea=top+lifted;
+            b.contactArea=b.below==null?top-lifted:0;
+            b.airArea=b.above==null?top+lifted:0;
             for(int i=0;i<3;i++){
                 b.location[i]=(1-b.bias)*rings.load[i]+(b.placed==i?b.bias:0);
                 demand[i]+=b.location[i]*b.contactArea;
@@ -851,7 +948,7 @@ static class Rings404 {
             rings.load[i]/=f;
             b.localT+=rings.load[i]*rings.t[i];
         }
-        b.airArea-=b.contactArea*(1-f);
+        b.airArea=max(0,b.airArea-b.contactArea*(1-f));
         b.contactArea*=f;
     }
     boolean iron404;
@@ -903,6 +1000,11 @@ static class Rings404 {
     }
     void powerTick(Body[] groups,double watts,double stir,double h){
         if(auto406){condense(groups,h);regroup();couple406(h);}
+        if(!links.isEmpty()){
+            for(Link407 l:links)if(l.active)l.update(h,stir,hz402*fraction402);
+            if(stir>.5||hz402*fraction402>.4)
+                shear407(clamp01((stir-.5)*.55+.15*hz402*fraction402));
+        }
         double priorGas=trapped+cloudMg,priorJ=vaporJ;
         double total=0;
         for(Body b:groups)total+=weight(b);
@@ -944,6 +1046,7 @@ static class Rings404 {
             area=top-lifted;
             if(spatial){
                 localize(b);
+                if(b.below!=null)b.localT=b.below.lower.shell.t;
                 initial=b.localT;
                 area=b.contactArea;exposed=b.airArea;
                 b.contactIntegral+=area*h;
@@ -1074,6 +1177,10 @@ static class Rings404 {
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
             }
+            case "layer407"->stack407(p[1],p[2].equals("under"));
+            case "restack407"->restack407();
+            case "flip407"->flip407();
+            case "peel407"->shear407(num(p,1));
             case "auto406"->{require(spatial);auto406=true;}
             case "scatter406"->{
                 int n=Integer.parseInt(p[6]);
@@ -1289,6 +1396,7 @@ static class Rings404 {
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
+        for(Engine.Link407 l:e.links)System.out.println("#link407,"+l.lower.layerId+","+l.upper.layerId+","+l.active+","+l.strength+","+l.joules+","+l.water+","+l.salt+","+l.sugar);
         if(e.auto406)System.out.println("#cycle406,"+e.families.size()+","+e.joined+","+e.emitted406+","+e.returned+","+e.returnedJ+","+e.gasEnergy+","+e.bridged+","+e.saltBridge+","+e.sugarBridge);
         if(e.rings!=null)System.out.println("#rings404,"+e.rings.t[0]+","+e.rings.t[1]+","+e.rings.t[2]+","+e.rings.peak+","+e.trapped+","+e.escaped);
         if(e.meal40)System.out.println("#source403,"+e.grossJ+","+e.rejectedJ+","+e.cloudMg+","+e.peakCloud+","+e.turns);

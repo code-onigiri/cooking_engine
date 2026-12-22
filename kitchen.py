@@ -145,6 +145,19 @@ def parse(text):
                 if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
                     raise ValueError('whip は10℃の生クリーム単独に対応します')
                 trial.append(('whip',number(sec,1,3599),0,0))
+            case [side, mm, temp, *items] if side in ('layer','under') and trial.auto406:
+                if not 2<=len(items)<=24 or len(items)%2 or any(k not in FOODS for k in items[::2]):
+                    raise ValueError('layer/under 厚さmm 初温℃ 食材 g ...')
+                mix=tuple((k,number(g,.01,100000)) for k,g in zip(items[::2],items[1::2]))
+                if sum(g for k,g in mix)*1000<10*trial.layers:
+                    raise ValueError('層の質量が不足しています')
+                trial.append((side,number(mm,1,60),number(temp,0,100),mix))
+            case ['restack'] if trial.auto406 and any(x[0] in ('layer','under') for x in trial):
+                trial.append(('restack',0,0,0))
+            case ['flip'] if trial.auto406 and any(x[0] in ('layer','under') for x in trial):
+                trial.append(('flip',0,0,0))
+            case ['peel',force] if trial.auto406 and any(x[0] in ('layer','under') for x in trial):
+                trial.append(('peel',number(force,0,1),0,0))
             case ['place', loc] if trial.spatial and not trial.auto406 and trial and trial[-1][0]=='add':
                 if loc not in ('centre','mid','rim') or not thickness(trial[-1][1]):
                     raise ValueError('固体投入の直後に centre / mid / rim を指定してください')
@@ -218,7 +231,7 @@ def compile_trials(trials, pieces=False):
         if trial.auto406:
             yield 'auto406'
         count = 0
-        spare=32-sum(op=='add' and bool(thickness(key) or key=='kelp') for op,key,_,_ in trial)
+        spare=32-sum(x[0] in ('layer','under') for x in trial)-sum(op=='add' and bool(thickness(key) or key=='kelp') for op,key,_,_ in trial)
         available = {}
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
@@ -260,6 +273,23 @@ def compile_trials(trials, pieces=False):
                         yield f'{mode} {token} {trial.layers}'+(f' {a}' if trial.flow37 else '')
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
+            elif op in ('layer','under'):
+                count+=1
+                if count>32:
+                    raise ValueError('固体は32群までです')
+                target=f'p{j}'
+                for key,g in c:
+                    yield f'add {target} {key} {g} {a} {b}'
+                main=max(c,key=lambda x:x[1])[0]
+                mode='meat37' if main in ('pork','beef','chicken') else 'flow37'
+                yield f'{mode} {target} {trial.layers} {main}'
+                yield f'layer407 {target} {op}'
+            elif op=='restack':
+                yield 'restack407'
+            elif op=='flip':
+                yield 'flip407'
+            elif op=='peel':
+                yield f'peel407 {a}'
             elif op == 'knead':
                 yield f'knead main {c} {a} {b}'
             elif op == 'whip':
@@ -308,6 +338,10 @@ def split_output(raw):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
         elif line.startswith('#family406,'):
             snapshots[-1]['parts'][-1]['family'],snapshots[-1]['parts'][-1]['condensed_mg']=map(int,line.split(',')[1:])
+        elif line.startswith('#link407,'):
+            _,lo,hi,active,bond,j,w,s,u=line.split(',')
+            snapshots[-1].setdefault('links',[]).append(dict(lower=lo,upper=hi,active=active=='true',
+                bond=float(bond),heat_J=float(j),water_mg=int(w),salt_mg=int(s),sugar_mg=int(u)))
         elif line.startswith('#cycle406,'):
             snapshots[-1]['cycle']=dict(zip('families joined emitted_mg condensed_mg returned_J gas_J bridge_mg bridge_salt_mg bridge_sugar_mg'.split(),
                 map(float,line.split(',')[1:]),strict=True))
@@ -604,6 +638,8 @@ def run(text, pieces=False, compact=False):
                     total += int(b*1000+.5)
                     if not trial.grid and not thickness(a) and not (trial.flow37 and a=="kelp"):
                         liquid.append(a)
+                if op in ('layer','under'):
+                    total+=sum(int(g*1000+.5) for key,g in c)
                 # Re-evaluate a continuous firing interval from its true start.
                 # Inspection points must not change the recipe history.
                 if op == 'fire':
@@ -617,6 +653,10 @@ def run(text, pieces=False, compact=False):
                 for part in phase['parts']:
                     token = part['token']
                     keys = liquid if token == 'main' else [trial[int(token[1:].split("_")[0])][1]]
+                    if token!='main':
+                        source=trial[int(token[1:].split('_')[0])]
+                        if source[0] in ('layer','under'):
+                            keys=[k for k,g in source[3]]
                     part['inputs'] = keys.copy()
                     if trial.grid and 'thermal' in part:
                         start=int(token[1:])+1
@@ -672,7 +712,7 @@ def run(text, pieces=False, compact=False):
                     if trial.flow37:
                         totals=[math.fsum(p['umami_mg'][key] for p in phase['parts'])
                                 for key in ('glu','imp','gmp')]
-                        if op!='add' and tracer_total is not None and any(
+                        if op not in ('add','layer','under') and tracer_total is not None and any(
                                 not math.isclose(x,y,abs_tol=1e-7,rel_tol=1e-9)
                                 for x,y in zip(totals,tracer_total,strict=True)):
                             raise RuntimeError('うま味指標の収支が一致しません')
@@ -682,6 +722,9 @@ def run(text, pieces=False, compact=False):
                 hot = max(exposure['rice'], exposure['grain'])
             if op == 'add':
                 m[ROLES.get(a, a)] += b
+            elif op in ('layer','under'):
+                for key,g in c:
+                    m[ROLES.get(key,key)]+=g
             elif op in ('heat', 'fire'):
                 frying = hot
                 if op == 'fire':
@@ -713,6 +756,12 @@ def run(text, pieces=False, compact=False):
                     if b <= 120 and c < .3:
                         h['gentle'] += hot
             title, options = classify(m, h, r)
+            if phase.get('links'):
+                from structure407 import recognize
+                structural=recognize(phase)
+                if structural:
+                    title=structural[0]['name']
+                    options=structural+options
             result = dict(trial=i+1, step=j+1, action=action, title=title,
                           candidates=options, state=r, **phase)
             if j == len(trial)-1:

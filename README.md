@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α6
+# cooking_engine v4.0 α7
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α7　積層と結合・分離
+
+[研究ノート](research407.md) ・ [3品×9条件の比較](compare407.html) ・ [層別結果](layers407.csv) ・ [接触面](links407.csv) ・ [回帰](regression407.csv) 。auto で layer、under、flip、peel、restack を使用。
 
 ## v4.0 α6　食材の自動分割・再結合と凝縮
 
