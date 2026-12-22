@@ -1,0 +1,28 @@
+grid sphere auto 16
+add potato 150 8.5
+env 2400 100 3980
+---
+grid sphere auto 16
+add potato 150 8.5
+env 2400 100 3480
+---
+grid sphere auto 16
+add potato 150 8.5
+env 2400 100 4260
+---
+grid slab 24 16
+add chicken 140 8.5
+env 600 95 200
+env 300 20 20
+---
+grid sphere 60 16
+add potato 150 8.5
+env 2400 100 3980
+---
+grid sphere auto 2
+add potato 150 8.5
+env 2400 100 3980
+---
+grid sphere auto 64
+add potato 150 8.5
+env 2400 100 3980

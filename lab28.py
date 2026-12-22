@@ -25,7 +25,7 @@ class Lab(BaseHTTPRequestHandler):
             return self.reply(200, (root/'lab28.html').read_text(), 'text/html')
         if self.path == '/data':
             foods = {k: v.get('name', k) for k, v in FOODS.items()}
-            return self.reply(200, json.dumps([foods, (root/'trials28.txt').read_text(), (root/'trials29.txt').read_text()]),
+            return self.reply(200, json.dumps([foods, (root/'trials28.txt').read_text(), (root/'trials29.txt').read_text(), (root/'trials30.txt').read_text()]),
                               'application/json')
         self.reply(404, 'Not found')
 
@@ -43,6 +43,12 @@ class Lab(BaseHTTPRequestHandler):
                     a*(10 if op=="fire" or b > 105 else 1) for t in trials for op,a,b,c in t
                     if op != 'add') > 40000:
                 raise ValueError('比較は8条件、計64操作までです。長時間の実験はCLIを使ってください')
+            for trial in trials:
+                if trial.grid:
+                    _, _, layers, step = trial.grid
+                    work = sum(a/step for op,a,_,_ in trial if op=='env')
+                    if work*layers*sum(op=='add' for op,*_ in trial)>5000000:
+                        raise ValueError('刻みを大きくするか層数を減らしてください')
             data = json.dumps(list(run(text, pieces=True)), ensure_ascii=False, allow_nan=False)
         except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
             return self.reply(400, str(exc) if isinstance(exc, ValueError)

@@ -175,6 +175,7 @@ public class Forge24 {
     a.heat(-q);b.heat(q);
  }
  static final class Body {
+    Thermal30 thermal;
     final double[] notes=new double[7]; // last four are relative spice markers
     // A thin representative crust within the shell. Relative strength and fracture proxies.
     double crust,crustAw=1,crustWater=1,damage22,previousLoss;
@@ -708,6 +709,16 @@ public class Forge24 {
         String[] p=line.trim().split("\\s+");
         switch(p[0]){
             case "vessel28"->create("main",0);
+            case "grid30"->{
+                Body b=body(p[1]);
+                b.thermal=new Thermal30(b,Integer.parseInt(p[2]),Integer.parseInt(p[3]),num(p,4));
+            }
+            case "env30"->{
+                double seconds=num(p,1);
+                for(Body b:all.values())if(b.thermal!=null)
+                    b.thermal.advance(b,seconds,num(p,2),num(p,3),num(p,4));
+                clock+=seconds;
+            }
             case "setup29"->setup29(p[1],num(p,2),num(p,3),num(p,4));
             case "power29"->power29(num(p,1),num(p,2),num(p,3),dt);
             case "pan28"->pan28(num(p,1),num(p,2),num(p,3),dt);
@@ -874,10 +885,11 @@ public class Forge24 {
         if(whole){
             Cell a=b.shell;
             StringBuilder line=new StringBuilder("#part,"+token);
-            for(double v:new double[]{m,b.mm,a.t,b.mm==0?a.t:b.core.t,b.q(W),b.q(F),b.q(N),
+            for(double v:new double[]{m,b.mm,b.thermal==null?a.t:b.thermal.surface,b.thermal!=null?b.thermal.t[0]:b.mm==0?a.t:b.core.t,b.q(W),b.q(F),b.q(N),
                     b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.patch,b.toast,b.charred,b.frySeconds})
                 line.append(",").append(v);
             System.out.println(line);
+            if(b.thermal!=null)b.thermal.output();
             summary[1]+=a.acid+b.core.acid;
             summary[2]+=a.acidGel*m;
             summary[3]+=b.clumps*m;
@@ -1021,6 +1033,29 @@ public class Forge24 {
     double tick(){int n=t>105?2:1;for(int k=0;k<n;k++)e.tick(items,bath,t,s,.05/n);return items[0].shell.t+items[0].mass()+items[0].pores();}
  }
  static volatile double sink;
+ static void bench30(){
+    System.out.println("solids,layers,dt_s,p50_ms,p95_ms,p99_ms,max_ms");
+    for(int layers:new int[]{8,16,32,64})for(int stride:new int[]{1,5}){
+        Body[] batch=new Body[256];
+        for(int i=0;i<batch.length;i++){
+            Engine e=new Engine();e.add("x","potato",150,1,8.5);
+            Body b=batch[i]=e.body("x");
+            b.thermal=new Thermal30(b,3,layers,0);
+        }
+        double[] times=new double[500];
+        for(int j=-200;j<times.length;j++){
+            long start=System.nanoTime();
+            for(int k=Math.floorMod(j,stride);k<batch.length;k+=stride){
+                Body b=batch[k];b.thermal.advance(b,stride,100,3980,stride);
+            }
+            long ns=System.nanoTime()-start;
+            if(j>=0)times[j]=ns/1e6;
+        }
+        for(Body b:batch){require(abs(b.thermal.elapsed-700)<1e-5);sink+=b.thermal.t[0];}
+        Arrays.sort(times);
+        System.out.println("256,"+layers+","+stride+","+times[249]+","+times[474]+","+times[494]+","+times[499]);
+    }
+ }
  static void bench29(){
     System.out.println("vessels,solids,p50_ms,p95_ms,p99_ms,max_ms");
     for(int count:new int[]{2,8,32})for(int n:new int[]{16,64,256}){
@@ -1119,6 +1154,7 @@ public class Forge24 {
         }
     }
     if(args.length>0&&args[0].equals("phasebench"))benchPhases();
+    else if(args.length>0&&args[0].equals("bench30"))bench30();
     else if(args.length>0&&args[0].equals("bench29"))bench29();
     else if(args.length>0&&args[0].equals("bench"))bench();
     else {double dt=args.length>1?Double.parseDouble(args[1]):.25;require(dt>=.01&&dt<=1);execute(args.length>0?args[0]:"trials.ops",dt);}

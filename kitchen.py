@@ -35,6 +35,7 @@ def number(x, low, high):
 
 
 class Trial(list):
+    grid = None
     pan = None
 
 
@@ -48,7 +49,15 @@ def parse(text):
         match parts:
             case ['---'] if trial:
                 trials.append(Trial())
-            case ['pan', metal, temp, kg, cm] if not trial and trial.pan is None and metal in ('iron', 'aluminum'):
+            case ['grid', shape, diameter, layers, *opt] if not trial and not trial.pan and not trial.grid:
+                dimension = {'slab': 1, 'cylinder': 2, 'sphere': 3}.get(shape)
+                if not dimension or len(opt)>1 or not 2 <= int(layers) <= 64:
+                    raise ValueError('形状、層数、刻み幅を確認してください')
+                mm = 0 if diameter=='auto' and dimension==3 else number(diameter, 1, 200)
+                trial.grid = (dimension, mm, int(layers), number(opt[0], .05, 30) if opt else 1.)
+            case ['env', sec, temp, h] if trial and trial.grid:
+                trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
+            case ['pan', metal, temp, kg, cm] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
             case ['fire', sec, watts, stir] if trial and trial.pan:
                 trial.append(('fire', number(sec, .01, 3600), number(watts, 0, 10000),
@@ -64,7 +73,7 @@ def parse(text):
                         raise ValueError('配合の最小単位は10 mgです')
                     if amount:
                         trial.append(('add', key, amount/1000, 20))
-            case ['heat' | 'hold' as op, sec, temp, stir] if trial and not trial.pan:
+            case ['heat' | 'hold' as op, sec, temp, stir] if trial and not trial.pan and not trial.grid:
                 lo, hi = (0, 500) if op == 'heat' else (-45, 100)
                 trial.append((op, number(sec, .01, 20000), number(temp, lo, hi),
                               number(stir, 0, 1)))
@@ -97,7 +106,7 @@ def thickness(key):
 def compile_trials(trials, pieces=False):
     for i, trial in enumerate(trials):
         yield f'@run{i}'
-        structured = pieces or trial.pan is not None
+        structured = pieces or trial.pan is not None or trial.grid is not None
         if structured:
             yield 'vessel28'
         if trial.pan:
@@ -106,11 +115,20 @@ def compile_trials(trials, pieces=False):
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
                 mm = thickness(a) if structured else 0
+                if trial.grid:
+                    if c>100:
+                        raise ValueError('多層計算の初期温度は100℃以下です')
+                    dim,diameter,layers,step = trial.grid
+                    mm = diameter or 1
                 target = f'p{j}' if mm else 'main'
                 count += bool(mm)
                 if count > 32:
                     raise ValueError('固形食材は1試行32回までです')
                 yield f'add {target} {a} {b} {mm} {c}'
+                if trial.grid:
+                    yield f'grid30 {target} {dim} {layers} {diameter}'
+            elif op == 'env':
+                yield f'env30 {a} {b} {c} {trial.grid[3]}'
             elif op == 'fire':
                 yield f'power29 {a} {b} {c}'
             elif structured and count:
@@ -129,6 +147,13 @@ def split_output(raw):
     for line in raw.splitlines():
         if line.startswith('#step,'):
             snapshots.append(dict(vapor_mg=int(line.split(',')[1]), parts=[]))
+        elif line.startswith('#thermal,'):
+            values = list(map(float, line.split(',')[1:]))
+            keys = 'dimension layers diameter_mm density cp conductivity alpha_mm2_s energy_J drift_J t90_s'.split()
+            snapshots[-1]['parts'][-1]['thermal'] = dict(zip(keys, values[:10], strict=True),
+                                                          temperatures=values[10:], trace=[])
+        elif line.startswith('#profile,'):
+            snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
         elif line.startswith('#pan,'):
             keys = 'temp_C capacity_J_K input_J loss_J food_J hot_s'.split()
             snapshots[-1]['pan'] = dict(zip(keys, map(float, line.split(',')[1:]), strict=True),
@@ -221,15 +246,39 @@ def classify(m, h, r):
     return title, options
 
 
-def run(text, pieces=False):
+def compact_pan(trial):
+    """Coalesce equal solid additions only within a single unheated batch."""
+    if not trial.pan:
+        return trial
+    out = Trial()
+    out.pan = trial.pan
+    seen = {}
+    for op,key,g,t in trial:
+        if op != 'add':
+            seen.clear()
+        elif thickness(key):
+            prior = seen.get((key,t))
+            if prior is not None:
+                mg = int(out[prior][2]*1000+.5) + int(g*1000+.5)
+                if mg <= 100000000:
+                    out[prior] = ('add',key,mg/1000,t)
+                    continue
+            seen[key,t] = len(out)
+        out.append((op,key,g,t))
+    return out
+
+
+def run(text, pieces=False, compact=False):
     trials = parse(text)
+    if compact:
+        trials = [compact_pan(trial) for trial in trials]
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'lab.mouth'
         path.write_text('\n'.join(compile_trials(trials, pieces)))
         groups, snapshots = split_output(engine.physics(path, kitchen=True))
     requested = pieces
     for i, trial in enumerate(trials):
-        pieces = requested or trial.pan is not None
+        pieces = requested or trial.pan is not None or trial.grid is not None
         m, h = Counter(), Counter()
         last_hot = 0.
         previous = {}
@@ -249,7 +298,7 @@ def run(text, pieces=False):
                 exposure = Counter()
                 if op == 'add':
                     total += int(b*1000+.5)
-                    if not thickness(a):
+                    if not trial.grid and not thickness(a):
                         liquid.append(a)
                 for part in phase['parts']:
                     token = part['token']
@@ -313,6 +362,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', nargs='?', type=Path)
     parser.add_argument('--find')
+    parser.add_argument('--compact', action='store_true')
     parser.add_argument('--pieces', action='store_true')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
@@ -322,7 +372,7 @@ if __name__ == '__main__':
                 print(k, food.get('name', ''), food.get('coverage', ''))
     else:
         try:
-            results = list(run(args.source.read_text() if args.source else sys.stdin.read(), args.pieces))
+            results = list(run(args.source.read_text() if args.source else sys.stdin.read(), args.pieces, args.compact))
         except ValueError as exc:
             parser.error(str(exc))
         if args.json:
@@ -341,6 +391,10 @@ if __name__ == '__main__':
                     print(' ', '+'.join(part['inputs']) or '肉汁',
                           f"{part['mass_mg']/1000:.3f}g 表面{part['shell_C']:.1f}℃ "
                           f"中心{part['core_C']:.1f}℃ 被覆{part['coat']:.1%}")
+                    if 'thermal' in part:
+                        th=part['thermal']
+                        print(f"    {th['layers']:.0f}層 拡散率 {th['alpha_mm2_s']:.4f} mm²/s",
+                              f"中心90℃ {th['t90_s']/60:.2f}分" if th['t90_s']>=0 else '中心90℃未到達')
                 if 'bite' in item:
                     bite = item['bite']
                     end = bite[-41]
