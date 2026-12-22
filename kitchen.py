@@ -49,6 +49,7 @@ class Trial(list):
     source = None
     zones = None
     spatial = False
+    auto406 = False
     features = '111'
     broth = False
     grid = None
@@ -107,9 +108,10 @@ def parse(text):
                     trial.layers = int(extra[0])
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
             case ['zones', mm, centre, mid, *mode] if trial.meal40 and not trial and trial.zones is None:
-                if mode and mode!=['spatial']:
-                    raise ValueError('zones の追加指定は spatial のみです')
+                if mode and mode not in (['spatial'],['auto']):
+                    raise ValueError('zones の追加指定は spatial または auto です')
                 trial.spatial=bool(mode)
+                trial.auto406=mode==['auto']
                 trial.zones=(number(mm,.2,20),number(centre,0,1),number(mid,0,1))
                 if sum(trial.zones[1:])>1 or trial.features[0]=='0':
                     raise ValueError('鍋の入熱比または蒸気設定が不正です')
@@ -143,7 +145,7 @@ def parse(text):
                 if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
                     raise ValueError('whip は10℃の生クリーム単独に対応します')
                 trial.append(('whip',number(sec,1,3599),0,0))
-            case ['place', loc] if trial.spatial and trial and trial[-1][0]=='add':
+            case ['place', loc] if trial.spatial and not trial.auto406 and trial and trial[-1][0]=='add':
                 if loc not in ('centre','mid','rim') or not thickness(trial[-1][1]):
                     raise ValueError('固体投入の直後に centre / mid / rim を指定してください')
                 trial.append(('place',('centre','mid','rim').index(loc),0,0))
@@ -213,7 +215,10 @@ def compile_trials(trials, pieces=False):
             yield 'cover37'
         if trial.spatial:
             yield 'spatial405'
+        if trial.auto406:
+            yield 'auto406'
         count = 0
+        spare=32-sum(op=='add' and bool(thickness(key) or key=='kelp') for op,key,_,_ in trial)
         available = {}
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
@@ -224,12 +229,23 @@ def compile_trials(trials, pieces=False):
                     dim,diameter,layers,step = trial.grid
                     mm = diameter or 1
                 target = f'p{j}' if mm else 'main'
-                count += bool(mm)
+                # One material batch, radial cohorts, one public action.
+                n=1
+                if trial.auto406 and 0<mm<=6 and a!='kelp' and spare>=2:
+                    area=math.pi*(trial.pan[3]/200)**2
+                    if b*.001/mm >= .35*area and b*1000>=30*trial.layers:
+                        n=3
+                        spare-=2
+                count += n if mm else 0
                 if mm and trial.cells:
-                    available.setdefault(a, []).append(target)
+                    targets=[target] if n==1 else [f'{target}_{k}' for k in range(n)]
+                    available.setdefault(a, []).extend(targets)
                 if count > 32:
                     raise ValueError('固形食材は1試行32回までです')
-                yield f'add {target} {a} {b} {mm} {c}'
+                if n>1:
+                    yield f'scatter406 {target} {a} {b} {mm} {c} {n}'
+                else:
+                    yield f'add {target} {a} {b} {mm} {c}'
                 if trial.layers and mm:
                     if trial.cells and b*1000<10*trial.layers:
                         raise ValueError('多層の固形食材は1層あたり10 mg以上を指定してください')
@@ -240,7 +256,8 @@ def compile_trials(trials, pieces=False):
                         mode='muscle36' if ROLES.get(a,a) in ('chicken','pork','beef','jp11127') else 'water36'
                         if trial.flow37:
                             mode='meat37' if mode=='muscle36' else 'flow37'
-                    yield f'{mode} {target} {trial.layers}'+(f' {a}' if trial.flow37 else '')
+                    for token in targets if trial.cells else [target]:
+                        yield f'{mode} {token} {trial.layers}'+(f' {a}' if trial.flow37 else '')
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
             elif op == 'knead':
@@ -289,6 +306,11 @@ def split_output(raw):
                                                           temperatures=values[10:], trace=[])
         elif line.startswith('#profile,'):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
+        elif line.startswith('#family406,'):
+            snapshots[-1]['parts'][-1]['family'],snapshots[-1]['parts'][-1]['condensed_mg']=map(int,line.split(',')[1:])
+        elif line.startswith('#cycle406,'):
+            snapshots[-1]['cycle']=dict(zip('families joined emitted_mg condensed_mg returned_J gas_J bridge_mg bridge_salt_mg bridge_sugar_mg'.split(),
+                map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#local405,'):
             snapshots[-1]['parts'][-1]['local']=dict(zip(
                 'centre mid rim contact_C area_m2s evaporated_mg'.split(),map(float,line.split(',')[1:]),strict=True))
@@ -460,13 +482,14 @@ def compact_pan(trial):
     out.meal40 = trial.meal40
     out.zones=trial.zones
     out.spatial=trial.spatial
+    out.auto406=trial.auto406
     out.source,out.features=trial.source,trial.features
     out.broth = trial.broth
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
             seen.clear()
-        elif (trial.layers or thickness(key)) and not (trial.spatial and thickness(key)):
+        elif (trial.layers or thickness(key)) and not (trial.spatial and not trial.auto406 and thickness(key)):
             prior = seen.get((key,t))
             if prior is not None:
                 mg = int(out[prior][2]*1000+.5) + int(g*1000+.5)
@@ -593,7 +616,7 @@ def run(text, pieces=False, compact=False):
                     run_key = None
                 for part in phase['parts']:
                     token = part['token']
-                    keys = liquid if token == 'main' else [trial[int(token[1:])][1]]
+                    keys = liquid if token == 'main' else [trial[int(token[1:].split("_")[0])][1]]
                     part['inputs'] = keys.copy()
                     if trial.grid and 'thermal' in part:
                         start=int(token[1:])+1
@@ -633,6 +656,11 @@ def run(text, pieces=False, compact=False):
                     audit_phase(phase)
                     if trial.meal40:
                         src=phase['source403']
+                        if trial.auto406:
+                            cycle=phase['cycle']
+                            if (cycle['emitted_mg']-cycle['condensed_mg']!=phase['vapor_mg']
+                                or sum(p['condensed_mg'] for p in phase['parts'])!=cycle['condensed_mg']):
+                                raise ValueError('凝縮水の収支が一致しません')
                         if trial.zones:
                             z=phase['zones']
                             mean=(z['centre_C']+3*z['mid_C']+5*z['rim_C'])/9

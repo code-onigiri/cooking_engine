@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α5
+# cooking_engine v4.0 α6
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α6　食材の自動分割・再結合と凝縮
+
+[研究ノート](research406.md) ・ [比較画面](compare406.html) ・ [38品](results406.csv) ・ [11条件](cycle406.csv) 。zones の末尾を auto にすると有効。
 
 ## v4.0 α5　食材群の配置と焼きむら
 

@@ -241,6 +241,9 @@ public class Forge24 {
     String lastFace;
     double otherPatch=20;
     int placed=-1;
+    int family=-1;
+    double dewCarry,bridgeCarry,saltCarry,sugarCarry;
+    long condensate;
     double bias,localT,contactArea,airArea,contactIntegral;
     final double[] location=new double[3];
     double simmer40;
@@ -473,13 +476,16 @@ public class Forge24 {
         Body b=new Body(mm);all.put(id,b);return b;
     }
     void add(String id,String key,double grams,double mm,double t){
+        addPart(id,key,grams,mm,t,0,1);
+    }
+    void addPart(String id,String key,double grams,double mm,double t,int index,int parts){
         require(grams>=.01&&grams<=100000&&t>=0&&t<=300);
         double[] v=Objects.requireNonNull(library.get(key),key);
         mask|=switch(key){case "water"->1;case "salt"->2;case "msg"->4;case "skim"->8;case "sugar"->16;case "vanilla"->32;case "cocoa"->64;case "cocoaButter"->256;default->128;};
         int tag=switch(key){case "msg"->0;case "sugar"->1;case "vanilla"->2;case "citric"->3;case "caffeine"->4;default->-1;};
         Body b=all.containsKey(id)?body(id):create(id,mm);
         require(b.mm==mm);
-        long mg=round(grams*1000),left=mg;
+        long batchMg=round(grams*1000),mg=(batchMg+index)/parts,left=mg;
         double fraction=mg/(double)(b.mass()+mg);
         b.clumps+=(v[7]*.85-b.clumps)*fraction;
         b.emul+=mg*v[8];
@@ -490,7 +496,7 @@ public class Forge24 {
         if(spice>=0)b.notes[spice]+=mg/1000.;
         double cumulative=0;
         for(int i=0;i<K;i++){
-            cumulative+=v[i];long x=i==K-1?left:round(mg*cumulative/100)-(mg-left);
+            cumulative+=v[i];long x=i==K-1?left:(round(batchMg*cumulative/100)+index)/parts-(mg-left);
             left-=x;input[i]+=x;
             long shell=mm==0?x:round(.3*x);
             for(Cell c:new Cell[]{b.shell,b.core}){
@@ -737,7 +743,85 @@ static class Rings404 {
 }
 
     Rings404 rings;
-    boolean spatial;
+    boolean spatial,auto406;
+    // Keep material cells intact. Once co-located, a family has one shared
+    // contact distribution and one thermally coupled surface.
+    final ArrayList<Body[]> families=new ArrayList<>();
+    int joined;
+    double gasEnergy,returnedJ;
+    long returned,emitted406,bridged,saltBridge,sugarBridge;
+    void regroup(){
+        for(Body[] family:families){
+            if(family[0].placed<0)continue;
+            double maxBias=0;
+            for(Body b:family)maxBias=max(maxBias,b.bias);
+            if(maxBias>.01)continue;
+            for(Body b:family){b.bias=0;b.placed=-1;}
+            joined++;
+        }
+    }
+    void couple406(double h){
+        for(Body[] family:families)if(family[0].placed<0){
+            double heat=0,cap=0;
+            for(Body b:family){double c=b.shell.cap();heat+=c*b.shell.t;cap+=c;}
+            if(cap<=0)continue;
+            // Mobile water per dry mg drives a conservative contact-film exchange.
+            Body donor=null,receiver=null;
+            double lo=Double.POSITIVE_INFINITY,hi=-1;
+            for(Body b:family){
+                Cell a=b.shell;
+                double ratio=max(0,a.q[W]-a.bound()-a.ice)/max(1,a.mass()-a.q[W]);
+                if(ratio>hi){donor=b;hi=ratio;}
+                if(ratio<lo){receiver=b;lo=ratio;}
+            }
+            if(hi>lo){
+                Cell a=donor.shell,b=receiver.shell;
+                double u=max(1,a.mass()-a.q[W]),v=max(1,b.mass()-b.q[W]);
+                double want=donor.bridgeCarry+(hi-lo)*u*v/(u+v)*rate(.10*h);
+                donor.bridgeCarry=want-floor(want);
+                long n=(long)min(want,max(0,min(a.mass()-1,a.q[W]-a.bound()-a.ice)));
+                if(n>0){
+                    double f=(double)n/a.q[W];
+                    donor.saltCarry+=a.q[N]*f;
+                    donor.sugarCarry+=a.dissolved()*f;
+                    long salt=move(a,b,N,min((long)donor.saltCarry,a.mass()-1-n));
+                    long sugar=Flow37.dissolved(a,b,min((long)donor.sugarCarry,a.mass()-1-n));
+                    donor.saltCarry-=floor(donor.saltCarry);
+                    donor.sugarCarry-=floor(donor.sugarCarry);
+                    saltBridge+=salt;sugarBridge+=sugar;
+                    bridged+=move(a,b,W,n);
+                }
+            }
+            double mean=heat/cap;
+            for(Body b:family)b.shell.heat((mean-b.shell.t)*b.shell.cap()*rate(h));
+        }
+    }
+    void condense(Body[] groups,double h){
+        double live=trapped+cloudMg;
+        if(live<1)return;
+        double partial=clamp01(cloudMg/(area29*.02*598000));
+        if(partial<=pressure(0))return;
+        double dew=64.848+1435.264/(4.6543-log10(partial))-273.15;
+        double enthalpy=gasEnergy/live;
+        double total=0;
+        for(Body b:groups)total+=weight(b);
+        for(Body b:groups){
+            Cell a=b.shell;
+            if(a.mass()==0||a.t>=dew||cloudMg<1||enthalpy<=cp[W]*dew)continue;
+            double area=weight(b)*min(.001,area29/total);
+            double request=b.dewCarry+5500*area*h*max(0,partial-pressure(a.t));
+            b.dewCarry=request-floor(request);
+            long n=(long)min(min(request,cloudMg),a.cap()*(dew-a.t)/(enthalpy-cp[W]*dew));
+            if(n<=0)continue;
+            double q=n*enthalpy;
+            a.add(W,n,0);a.heat(q);
+            cloudMg-=n;vapor-=n;gasEnergy-=q;vaporJ-=q;
+            returned+=n;returnedJ+=q;b.condensate+=n;
+            partial=clamp01(cloudMg/(area29*.02*598000));
+            if(partial<=pressure(0))break;
+            dew=64.848+1435.264/(4.6543-log10(partial))-273.15;
+        }
+    }
     final double[] demand=new double[3];
     // Area already includes the alpha2 shadow correction. Only restrict
     // additional crowding if local demand exceeds physical plate area.
@@ -818,6 +902,8 @@ static class Rings404 {
         return .001*b.mass()/max(3,b.mm);
     }
     void powerTick(Body[] groups,double watts,double stir,double h){
+        if(auto406){condense(groups,h);regroup();couple406(h);}
+        double priorGas=trapped+cloudMg,priorJ=vaporJ;
         double total=0;
         for(Body b:groups)total+=weight(b);
         require(total>0);
@@ -923,6 +1009,13 @@ static class Rings404 {
             }
             cloudMg=min(area29*.02*598000,(cloudMg+min(0,emitted))*exp(-h/tau)+max(0,emitted));
             escaped=vapor-trapped-cloudMg;
+            if(auto406){
+                long generated=vapor-priorVapor;
+                emitted406+=generated;
+                double pool=priorGas+generated;
+                gasEnergy=pool>0?(gasEnergy+(vaporJ-priorJ))*((trapped+cloudMg)/pool):0;
+                require(emitted406-returned==vapor&&gasEnergy>=-1e-6&&gasEnergy<=vaporJ+1e-5);
+            }
             peakCloud=max(peakCloud,cloudMg);
         }
         if(renew)turns+=hz402*fraction402*h;
@@ -980,6 +1073,19 @@ static class Rings404 {
                 Body b=body(p[1]);
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
+            }
+            case "auto406"->{require(spatial);auto406=true;}
+            case "scatter406"->{
+                int n=Integer.parseInt(p[6]);
+                require(auto406&&n>=2&&n<=3);
+                Body[] family=new Body[n];
+                for(int k=0;k<n;k++){
+                    String id=p[1]+"_"+k;
+                    addPart(id,p[2],num(p,3),num(p,4),num(p,5),k,n);
+                    Body b=family[k]=body(id);
+                    b.placed=k;b.bias=1;b.location[k]=1;b.family=families.size();
+                }
+                families.add(family);
             }
             case "spatial405"->{require(rings!=null);spatial=true;}
             case "place405"->{
@@ -1183,6 +1289,7 @@ static class Rings404 {
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
+        if(e.auto406)System.out.println("#cycle406,"+e.families.size()+","+e.joined+","+e.emitted406+","+e.returned+","+e.returnedJ+","+e.gasEnergy+","+e.bridged+","+e.saltBridge+","+e.sugarBridge);
         if(e.rings!=null)System.out.println("#rings404,"+e.rings.t[0]+","+e.rings.t[1]+","+e.rings.t[2]+","+e.rings.peak+","+e.trapped+","+e.escaped);
         if(e.meal40)System.out.println("#source403,"+e.grossJ+","+e.rejectedJ+","+e.cloudMg+","+e.peakCloud+","+e.turns);
         if(e.meal40)System.out.println("#contact402,"+e.elapsed402+","+e.base402+","+e.touch402+","+e.open402+","+e.airborne402);
@@ -1204,6 +1311,7 @@ static class Rings404 {
                     b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.patch,b.toast,b.charred,b.frySeconds})
                 line.append(",").append(v);
             System.out.println(line);
+            if(e.auto406)System.out.println("#family406,"+b.family+","+b.condensate);
             if(e.spatial)System.out.println("#local405,"+b.location[0]+","+b.location[1]+","+b.location[2]+","+b.localT+","+b.contactIntegral+","+b.evaporated);
             if(e.area29>0)System.out.println("#umami37,"+(a.taste[0]+b.core.taste[0])+","+(a.taste[1]+b.core.taste[1])+","+(a.taste[2]+b.core.taste[2]));
             if(e.meal40)System.out.println("#matrix40,"+b.air+","+b.inversion+","+b.viscosity+","+b.liquid.drops+","+b.liquid.cream+","+b.net+","+b.crisp()+","+b.shell.crystal+","+b.simmer40);
