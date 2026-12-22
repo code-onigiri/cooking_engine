@@ -237,7 +237,9 @@ public class Forge24 {
         }
     }
     Cell shell=new Cell(),core=new Cell();
-    double hotSeconds,frySeconds,contactDuty=1;
+    double hotSeconds,frySeconds,contactDuty=1,turnRate,orientation=1;
+    String lastFace;
+    double otherPatch=20;
     double simmer40;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
     double[] residual=new double[22];
@@ -291,12 +293,16 @@ public class Forge24 {
     }
     double solids(){return (shell.q[S]*shell.gel+core.q[S]*core.gel+shell.q[P]*shell.den+core.q[P]*core.den)/(1.+mass());}
     double thick(){return clamp01(1-exp(-6*solids()-2*liquid.drops/(1.+mass())-1.8*q(U)/(1.+mass())));}
-    void phases(double dt,double stir){
+    void syncOil(){
         Cell a=shell;
         liquid.water=a.q[W];liquid.oil=a.q[F];liquid.yolk=emul;
         if(liquid.drops+liquid.cream>a.q[F]){
             double z=a.q[F]/(liquid.drops+liquid.cream);liquid.drops*=z;liquid.cream*=z;
         }
+    }
+    void phases(double dt,double stir){
+        syncOil();
+        Cell a=shell;
         if(a.q[W]>0&&a.q[F]>0){
             if(stir>.1)liquid.mix(dt,0,3.5,.65*stir);else liquid.rest(dt);
         }
@@ -314,7 +320,7 @@ public class Forge24 {
     void evaporate(Engine e){
         Cell a=shell;
         if(a.t<=100||a.q[W]==0)return;
-        long m=min(a.q[W],(long)((a.t-100)*a.cap()/2.26));
+        long m=e.flash(a);
         removeVapor(e,m);
     }
     void step(Engine e,Body bath,double temp,double stir,double dt){
@@ -411,6 +417,11 @@ public class Forge24 {
             // Dry contact spots can be hotter than a moist shell. Diagnostic, no extra energy flux.
             double exposed=clamp01(evaporated/(.14*mass()+1))*(1-.70*stir);
             double eq=a.t+exposed*max(0,surroundings-a.t);
+            if(turnRate>0){
+                double swap=.5*(patch-otherPatch)*rate(dt*turnRate);
+                patch-=swap;otherPatch+=swap;
+                otherPatch+=(a.t-otherPatch)*rate(dt*.4);
+            }
             patch+=(eq-patch)*rate(dt*.4);
             toast+=dt*clamp01((patch-110)/60)*exposed;
             charred+=dt*max(0,patch-175)/50*exposed;
@@ -678,6 +689,21 @@ public class Forge24 {
         return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
     }
     boolean meal40;
+    // Independent switches for the paired alpha2/3 experiments.
+    boolean plume,retain,renew;
+    double coupling=1,liftSeconds,grossJ,rejectedJ,cloudMg,peakCloud,turns;
+    long flash(Cell a){
+        // Effective desorption resistance, not a measured boiling point.
+        double delay=retain?10*a.bound()/a.q[W]:0;
+        return min(a.q[W],(long)(max(0,a.t-100-delay)*a.cap()/2.26));
+    }
+    double drying(Cell a){
+        if(a.q[W]<=0)return 0;
+        double mobility=retain?1-a.bound()/a.q[W]:1;
+        // Excess vapour in a 2 cm mixing layer; subset of exported water.
+        double back=plume?cloudMg/(area29*.02*598000):0;
+        return mobility*max(0,pressure(a.t)*a.activity()-.5*pressure(20)-back);
+    }
     double hz402, fraction402, rise402;
     double elapsed402, base402, touch402, open402, airborne402;
     // Expected union of independently placed small pieces. Continuous bath
@@ -719,6 +745,11 @@ public class Forge24 {
         double packed=min(1,union*total*.001/footprint);
         double flight=fraction402*min(1,hz402*sqrt(8*rise402*.001/9.80665));
         elapsed402+=h;base402+=h*footprint;
+        long priorVapor=vapor;
+        grossJ+=watts*h;
+        double delivered=watts*coupling*(1-min(1,hz402*liftSeconds));
+        rejectedJ+=(watts-delivered)*h;
+        watts=delivered;
         double loss=4*(panT-20)*area29/.05;
         energyIn+=watts*h;lossJ+=loss*h;
         panT+=(watts-loss)*h/panCap;
@@ -735,9 +766,12 @@ public class Forge24 {
             b.contactDuty=area>0?(top-lifted)/area:0;
             area=top-lifted;
             touch402+=area*h;open402+=exposed*h;airborne402+=lifted*h;
+            b.turnRate=renew?hz402*fraction402*movable:0;
             if(b.thermal instanceof Material32 grid&&grid.face!=null){
+                if(!grid.face.equals(b.lastFace)){b.orientation=1;b.lastFace=grid.face;}
+                b.orientation*=exp(-h*b.turnRate);
                 boolean down=grid.face.equals("down");
-                double share=down?1-.5*stir:.5*stir;
+                double share=.5+(down?.5:-.5)*(1-stir)*b.orientation;
                 Cell cut=grid.cells[0];
                 double cap=cut.cap();
                 double input=(initial-cut.t)*cap*rate(h*area*share*1250*(.55+.65*stir)/cap);
@@ -753,7 +787,7 @@ public class Forge24 {
             if(b.thermal!=null)b.thermal.energy+=q;
             b.evaporate(this);
             if(!covered37&&a.t>20&&a.q[W]>0){
-                double drive=max(0,pressure(a.t)*a.activity()-.5*pressure(20));
+                double drive=drying(a);
                 double mg=exposed*drive*5500*(.6+.4*stir)*h;
                 if(b.thermal instanceof Material32 m&&m.water!=null)
                     mg*=1-clamp01(groups[0].q(W)/(double)b.mass());
@@ -771,6 +805,13 @@ public class Forge24 {
             item.step(this,bath,panT,stir,h);
             if(item.thermal instanceof PanLayers31 grid)grid.finish(item,h,prev);
         }
+        if(meal40)bath.syncOil();
+        if(plume){
+            double tau=.35*(1+lambda)/(1+stir+hz402*fraction402);
+            cloudMg=min(area29*.02*598000,cloudMg*exp(-h/tau)+(vapor-priorVapor));
+            peakCloud=max(peakCloud,cloudMg);
+        }
+        if(renew)turns+=hz402*fraction402*h;
         reverse=!reverse;panMode=false;
         clock+=h;
         if(panT>=145)surfaceHot+=h;
@@ -825,6 +866,12 @@ public class Forge24 {
                 Body b=body(p[1]);
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
+            }
+            case "model403"->{
+                require(meal40);
+                coupling=num(p,1);liftSeconds=num(p,2);
+                require(coupling>=0&&coupling<=1&&liftSeconds>=0&&liftSeconds<=1);
+                plume=num(p,3)==1;retain=num(p,4)==1;renew=num(p,5)==1;
             }
             case "toss402"->{
                 hz402=num(p,1);fraction402=num(p,2);rise402=num(p,3);
@@ -1010,6 +1057,7 @@ public class Forge24 {
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
+        if(e.meal40)System.out.println("#source403,"+e.grossJ+","+e.rejectedJ+","+e.cloudMg+","+e.peakCloud+","+e.turns);
         if(e.meal40)System.out.println("#contact402,"+e.elapsed402+","+e.base402+","+e.touch402+","+e.open402+","+e.airborne402);
         System.out.println("#pan,"+e.panT+","+e.panCap+","+e.energyIn+","+e.lossJ+","+e.foodJ+","+e.surfaceHot+","+e.freshJ+","+e.storedJ()+","+e.vaporJ+","+e.balance());
         for(double[] v:e.trace)System.out.println("#point,"+v[0]+","+v[1]+","+v[2]);

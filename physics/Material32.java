@@ -69,9 +69,9 @@ class Material32 extends PanLayers31 {
     void vent(Forge24.Engine e,double exposedArea,double dt,double stir){
         Forge24.Cell a=cells[0];
         if(a.q[0]==0||a.t<=20)return;
-        double drive=max(0,Forge24.Engine.pressure(a.t)*a.activity()-.5*Forge24.Engine.pressure(20));
+        double drive=e.drying(a);
         vaporCarry+=exposedArea*drive*5500*(.6+.4*stir)*dt;
-        long request=max((long)vaporCarry,(long)((a.t-100)*a.cap()/2.26));
+        long request=max((long)vaporCarry,e.flash(a));
         vaporCarry-=floor(vaporCarry);
         long m=min(min(a.q[0],a.mass()-1),min(request,(long)((a.t-20)*a.cap()/2.26)));
         if(m<=0)return;

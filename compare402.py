@@ -12,7 +12,7 @@ def table(keys,rows):
         return '<tr>'+''.join('<td>'+escape(str(v))+'</td>' for v in values)+'</tr>'
     return '<div><table><thead>'+row(keys.split())+'</thead><tbody>'+''.join(map(row,rows))+'</tbody></table></div>'
 
-a,b=read('baseline40'),read('results40')
+a,b=read('baseline40'),read('baseline402')
 assert len(a)==len(b)==38
 delta=[]
 for x,y in zip(a,b):

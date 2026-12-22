@@ -46,6 +46,8 @@ class Trial(list):
     flow37 = False
     covered37 = False
     meal40 = False
+    source = None
+    features = '111'
     broth = False
     grid = None
     pan = None
@@ -102,6 +104,15 @@ def parse(text):
                         raise ValueError('鍋の層数は2〜64の整数です')
                     trial.layers = int(extra[0])
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
+            case ['source', kind, lift, *opts] if trial.meal40 and not trial and trial.source is None:
+                factors={'net':1.,'gas':.352,'ih':.776,'wood':.13}
+                if kind not in factors or (kind=='ih' and trial.pan[0]!='iron'):
+                    raise ValueError('熱源または鍋の材質を確認してください')
+                if opts and (len(opts)!=1 or len(opts[0])!=3 or set(opts[0])-set('01')):
+                    raise ValueError('蒸気、保水、反転は各0か1')
+                trial.source=(factors[kind],number(lift,0,1))
+                if opts:
+                    trial.features=opts[0]
             case ['cut', key, *opts] if trial.cells and len(opts)<=1:
                 face = opts[0] if opts else 'up'
                 if face not in ('up','down') or key not in FOODS or not thickness(key):
@@ -181,6 +192,8 @@ def compile_trials(trials, pieces=False):
             yield 'setup29 '+' '.join(map(str, trial.pan))
         if trial.meal40:
             yield 'meal40'
+            factor,lift=trial.source or (1.,0.)
+            yield f'model403 {factor} {lift} ' + ' '.join(trial.features)
         if trial.covered37:
             yield 'cover37'
         count = 0
@@ -257,6 +270,10 @@ def split_output(raw):
                                                           temperatures=values[10:], trace=[])
         elif line.startswith('#profile,'):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
+        elif line.startswith('#source403,'):
+            snapshots[-1]['source403']=dict(zip(
+                'gross_J rejected_J plume_mg peak_mg turn_events'.split(),
+                map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#contact402,'):
             snapshots[-1]['contact402']=dict(zip(
                 'seconds baseline_m2s contact_m2s exposed_m2s lifted_m2s'.split(),
@@ -416,6 +433,7 @@ def compact_pan(trial):
     out.flow37 = trial.flow37
     out.covered37 = trial.covered37
     out.meal40 = trial.meal40
+    out.source,out.features=trial.source,trial.features
     out.broth = trial.broth
     seen = {}
     for op,key,g,t in trial:
@@ -586,6 +604,10 @@ def run(text, pieces=False, compact=False):
                             if op in ('add','cut','press','toss'):
                                 th['trace']=[]
                     audit_phase(phase)
+                    if trial.meal40:
+                        src=phase['source403']
+                        if abs(src['gross_J']-src['rejected_J']-phase['pan']['input_J'])>.001 or not 0<=src['plume_mg']<=phase['vapor_mg']:
+                            raise ValueError('熱源・蒸気の収支が一致しません')
                     if trial.flow37:
                         totals=[math.fsum(p['umami_mg'][key] for p in phase['parts'])
                                 for key in ('glu','imp','gmp')]

@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α2
+# cooking_engine v4.0 α3
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α3　熱源・蒸気・保水・接触面の更新
+
+[研究ノート](research403.md) ・ [比較表](compare403.html) ・ [13条件](source403.csv) ・ [無油米飯](reference403.csv) ・ [38品](results40.csv) 。前版は [baseline402.csv](baseline402.csv) に固定。
 
 ## v4.0 α2　鍋振りと重なり
 
