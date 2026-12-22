@@ -1,0 +1,32 @@
+pan iron 100 1.2 26 16 cells
+add water 300
+add salt 6
+add chicken 100 8
+fire 300 900 0.25
+fire 300 900 0.25
+---
+pan iron 100 1.2 26 16 cells
+add water 300
+add chicken 100 8
+fire 300 900 0.25
+add salt 6
+fire 300 900 0.25
+---
+pan iron 100 1.2 26 16 cells
+add water 300
+add salt 6
+add chicken 100 8
+fire 600 900 0.25
+---
+pan iron 185 1.2 26 16 cells
+add rice 180
+add chicken 70 8
+add oil 12
+add egg 50
+add salt 2
+fire 75 1600 0.85
+---
+pan iron 160 1.2 26 16 cells
+add potato 150 15
+add oil 14
+fire 90 1200 0.4

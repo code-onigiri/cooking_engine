@@ -325,7 +325,7 @@ public class Forge24 {
                 double flow=rate(dt*.009*fac*(1+stir));
                 double x=(aroma*bath.mass()-bath.aroma*mass())/(mass()+bath.mass())*flow;
                 aroma-=x;bath.aroma+=x;
-                a.diffuseTaste(l,r);b.diffuseTaste(a,r*.35);
+                a.diffuseTaste(l,r);if(!(thermal instanceof Material32))b.diffuseTaste(a,r*.35);
                 for(int j=0;j<notes.length;j++){
                     double d=(notes[j]*bath.mass()-bath.notes[j]*mass())/(mass()+bath.mass())*flow;
                     notes[j]-=d;bath.notes[j]+=d;
@@ -349,15 +349,17 @@ public class Forge24 {
         if(mm>0){
             if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
             else exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
-            double saltD=9.2e-10*exp(.018*(min(100,a.t)-20))*(1+damage+1.4*a.soft);
-            double r=rate(dt*saltD*1e6*12/(size*size));
-            diffuse(a,b,N,7,r);diffuse(a,b,U,8,.7*r);
-            double target=.30+(.10*b.den*clamp01(q(P)/(mass()*.14+1)));
-            double water=(target*q(W)-a.q[W])*rate(dt*(.006*fac+.004*stir));
-            long mw=count(9,water);
-            if(mw>0)move(b,a,W,mw);else move(a,b,W,-mw);
-            if(b.t>100&&b.q[W]>0){
-                double excess=(b.t-100)*b.cap();b.heat(-excess);a.heat(excess);
+            if(!(thermal instanceof Material32)){
+                double saltD=9.2e-10*exp(.018*(min(100,a.t)-20))*(1+damage+1.4*a.soft);
+                double r=rate(dt*saltD*1e6*12/(size*size));
+                diffuse(a,b,N,7,r);diffuse(a,b,U,8,.7*r);
+                double target=.30+(.10*b.den*clamp01(q(P)/(mass()*.14+1)));
+                double water=(target*q(W)-a.q[W])*rate(dt*(.006*fac+.004*stir));
+                long mw=count(9,water);
+                if(mw>0)move(b,a,W,mw);else move(a,b,W,-mw);
+                if(b.t>100&&b.q[W]>0){
+                    double excess=(b.t-100)*b.cap();b.heat(-excess);a.heat(excess);
+                }
             }
             // Cumulative loss of holding capacity, bounded by structure, not a constant leak.
             double muscle=clamp01((q(P)/(double)mass()-.10)*12)*clamp01(1-4.*q(S)/mass());
@@ -368,11 +370,11 @@ public class Forge24 {
             if(loss>0){
                 Cell dest=bath!=null?bath.shell:e.juice();
                 long outer=move(a,dest,W,min(a.q[W]/2,loss));
-                released+=outer+move(b,dest,W,loss-outer);
+                released+=outer+(thermal instanceof Material32?0:move(b,dest,W,loss-outer));
             }
             double suction=max(0,.19*evaporated-absorbed);
             film=min(film,a.q[F]);
-            if(temp<80||a.t>125){
+            if(!(thermal instanceof Material32)&&(temp<80||a.t>125)){
                 long oil=move(a,b,F,count(11,min(film,suction)*rate(dt*(temp<80?.09:.001))));
                 absorbed+=oil;film-=oil;
             }
@@ -391,9 +393,9 @@ public class Forge24 {
             }
         }else phases(dt,stir);
         evaporate(e);
-        a.freeze(stir,dt);b.freeze(0,dt);
-        a.chemistry(dt,stir);b.chemistry(dt,0);
-        a.react(dt);b.react(dt);texture(dt,temp);
+        a.freeze(stir,dt);a.chemistry(dt,stir);a.react(dt);
+        if(!(thermal instanceof Material32)){b.freeze(0,dt);b.chemistry(dt,0);b.react(dt);}
+        texture(dt,temp);
         if(a.t>=60)hotSeconds+=dt;
         if(a.t>=60&&e.panMode&&e.panT>=145)frySeconds+=dt;
         if(q(S)>0){
@@ -748,10 +750,10 @@ public class Forge24 {
                     b.thermal.advance(b,seconds,num(p,2),num(p,3),num(p,4));
                 clock+=seconds;
             }
-            case "couple31"->{
+            case "couple31","cells32"->{
                 Body b=body(p[1]);
                 require(area29>0&&b.mm>0&&b.thermal==null);
-                b.thermal=new PanLayers31(b,Integer.parseInt(p[2]));
+                b.thermal=p[0].equals("cells32")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
             }
             case "setup29"->setup29(p[1],num(p,2),num(p,3),num(p,4));
             case "power29"->power29(num(p,1),num(p,2),num(p,3),dt);
@@ -1101,8 +1103,9 @@ public class Forge24 {
         System.out.println("256,"+layers+","+stride+","+times[249]+","+times[474]+","+times[494]+","+times[499]);
     }
  }
- static void bench29(){benchPan(false);}
- static void benchPan(boolean layered){
+ static void bench29(){benchPan(29);}
+ static void benchPan(int version){
+    boolean layered=version>=31;
     System.out.println("vessels,solids,p50_ms,p95_ms,p99_ms,max_ms");
     for(int count:layered?new int[]{2,8}:new int[]{2,8,32})
     for(int n:layered?new int[]{16,64}:new int[]{16,64,256}){
@@ -1114,7 +1117,7 @@ public class Forge24 {
             for(int k=0;k<count;k++)e.add("p"+k,k%2==0?"rice":"chicken",
                 (k%2==0?360.:140.)/count,k%2==0?3:14,20);
             groups[j]=e.all.values().toArray(Body[]::new);
-            if(layered)for(Body b:groups[j])if(b.mm>0)b.thermal=new PanLayers31(b,16);
+            if(layered)for(Body b:groups[j])if(b.mm>0)b.thermal=version==32?new Material32(b,16):new PanLayers31(b,16);
         }
         double[] times=new double[1000];double sum=0;
         for(int i=-500;i<1000;i++){
@@ -1202,7 +1205,8 @@ public class Forge24 {
         }
     }
     if(args.length>0&&args[0].equals("phasebench"))benchPhases();
-    else if(args.length>0&&args[0].equals("bench31"))benchPan(true);
+    else if(args.length>0&&args[0].equals("bench31"))benchPan(31);
+    else if(args.length>0&&args[0].equals("bench32"))benchPan(32);
     else if(args.length>0&&args[0].equals("bench30"))bench30();
     else if(args.length>0&&args[0].equals("bench29"))bench29();
     else if(args.length>0&&args[0].equals("bench"))bench();

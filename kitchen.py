@@ -39,6 +39,7 @@ COMPONENTS = ('water','fat','protein','starch','sugar','salt','other')
 
 class Trial(list):
     layers = 0
+    cells = False
     grid = None
     pan = None
 
@@ -62,6 +63,9 @@ def parse(text):
             case ['env', sec, temp, h] if trial and trial.grid:
                 trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
             case ['pan', metal, temp, kg, cm, *extra] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+                if len(extra)==2 and extra[-1]=='cells':
+                    trial.cells=True
+                    extra.pop()
                 if extra:
                     if len(extra)!=1 or not 2<=int(extra[0])<=64:
                         raise ValueError('鍋の層数は2〜64の整数です')
@@ -134,7 +138,10 @@ def compile_trials(trials, pieces=False):
                     raise ValueError('固形食材は1試行32回までです')
                 yield f'add {target} {a} {b} {mm} {c}'
                 if trial.layers and mm:
-                    yield f'couple31 {target} {trial.layers}'
+                    if trial.cells and b*1000<10*trial.layers:
+                        raise ValueError('多層の固形食材は1層あたり10 mg以上を指定してください')
+                    mode = 'cells32' if trial.cells else 'couple31'
+                    yield f'{mode} {target} {trial.layers}'
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
             elif op == 'env':
@@ -170,6 +177,11 @@ def split_output(raw):
                                          trace=[])
         elif line.startswith('#input,'):
             snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#cell,'):
+            raw=line.split(',')[1:]
+            cell=dict(mg=dict(zip(COMPONENTS,map(int,raw[:7]),strict=True)))
+            cell.update(zip(('C','gel','den','soft','ice_mg'),map(float,raw[7:]),strict=True))
+            snapshots[-1]['parts'][-1].setdefault('cells',[]).append(cell)
         elif line.startswith('#matter,'):
             raw=line.split(',')[1:]
             values=list(map(int,raw[:14]))
@@ -272,6 +284,7 @@ def compact_pan(trial):
     out = Trial()
     out.pan = trial.pan
     out.layers = trial.layers
+    out.cells = trial.cells
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
@@ -302,6 +315,25 @@ def audit_phase(phase):
             if ts!=profile[-1] or tc!=profile[0]:
                 raise RuntimeError('表面または中心温度と多層データが一致しません')
             tc=math.fsum(profile[:-1])/(len(profile)-1)
+        if 'cells' in p:
+            cells=p['cells']
+            if len(cells)!=int(p['thermal']['layers']) or [x['C'] for x in cells]!=profile:
+                raise RuntimeError('層数または温度分布が一致しません')
+            for x in cells:
+                if min(x['mg'].values())<0 or not all(0<=x[k]<=1 for k in ('gel','den','soft')):
+                    raise RuntimeError('層の質量または反応率が範囲外です')
+            for group,zone,side in ((cells[:-1],core,'core'),(cells[-1:],shell,'shell')):
+                if any(sum(x['mg'][k] for x in group)!=zone[k] for k in COMPONENTS):
+                    raise RuntimeError('層と領域の成分量が一致しません')
+                for key,mat in (('gel','starch'),('den','protein')):
+                    value=sum(x[key]*x['mg'][mat] for x in group)
+                    if abs(value-zone[mat]*p[side+'_'+key])>1e-6:
+                        raise RuntimeError('層と領域の組織状態が一致しません')
+            def cap(x):
+                return math.fsum(mg*cp[k] for k,mg in x['mg'].items())
+            tc=math.fsum(x['C']*cap(x) for x in cells[:-1])/sum(map(cap,cells[:-1]))
+            if abs(sum(x['ice_mg'] for x in cells)-p['ice_mg'])>1e-6:
+                raise RuntimeError('氷の質量が一致しません')
         p['core_mean_C']=tc
         for zone,temp,gel in ((shell,ts,p['shell_gel']),(core,tc,p['core_gel'])):
             stored+=temp*math.fsum(cp[k]*mg for k,mg in zone.items())+.009*zone['starch']*gel
