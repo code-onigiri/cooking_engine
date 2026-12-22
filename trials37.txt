@@ -1,0 +1,71 @@
+pan iron 26 5 10 16 cells flow lid
+add kelp 1 26
+add water 50 26
+fire 900 3.77 0
+fire 900 3.77 0
+fire 1800 3.77 0
+---
+pan iron 60 5 10 16 cells flow lid
+add kelp 1 60
+add water 50 60
+fire 900 25.133 0
+fire 900 25.133 0
+fire 1800 25.133 0
+---
+pan iron 90 1 18 16 cells flow
+add jp06134 100 20
+add water 300 90
+add salt 4
+fire 600 260 0
+fire 600 0 0
+---
+pan iron 90 1 18 16 cells flow
+add jp06134 100 20
+add water 300 90
+add salt 4
+fire 600 260 0
+fire 600 260 0
+---
+pan iron 20 1 26 16 cells flow
+add chicken 100
+add soy 15
+add water 100
+add sugar 8
+press 10
+fire 120 0 0
+press 0
+fire 600 0 0
+---
+pan iron 90 1.2 20 16 cells flow
+add pork 140 8
+add water 500 90
+add soy 20
+add sugar 12
+fire 1800 310 0.1
+---
+pan iron 20 1 26 16 cells flow
+add grain 100
+add water 220
+add soy 12
+add sugar 8
+fire 900 0 0
+---
+pan iron 20 1 26 16 cells water
+add grain 100
+add water 220
+add soy 12
+add sugar 8
+fire 900 0 0
+---
+pan iron 20 1 26 16 cells flow
+add tofu 100
+add water 100
+add jp17063 1
+fire 300 0 0
+---
+pan iron 20 1 26 16 cells flow
+add tofu 100
+add water 100
+add jp17063 1
+add oil 20
+fire 300 0 0

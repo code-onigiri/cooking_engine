@@ -2,6 +2,7 @@
  * The signed surface flux and the interior flux use the same water excess.
  */
 class Water36 {
+    Flow37 flow;
     final Material32 grid;
     final double[] initial, excess, capacity;
     final double[][] transitions;
@@ -67,21 +68,29 @@ class Water36 {
         residual[side]=request-mg;
         if(mg>0){
             long available=max(0,min(c.mass()-1,(long)(c.q[0]-c.bound()-c.ice)));
-            long sent=Forge24.move(c,bath,0,min(mg,available));
+            long sent=flow==null?Forge24.move(c,bath,0,min(mg,available)):
+                flow.transport(c,bath,min(mg,available),i==0?0:grid.n,1);
             outgoing+=sent;
             b.released+=sent;
             if(i==0)grid.dripMg+=sent;
         }else if(mg<0){
-            incoming+=Forge24.move(bath,c,0,min(-mg,max(0,(long)(bath.q[0]-bath.ice))));
+            long take=min(-mg,max(0,(long)(bath.q[0]-bath.ice)));
+            incoming+=flow==null?Forge24.move(bath,c,0,take):
+                flow.transport(bath,c,take,i==0?0:grid.n,0);
         }
     }
     void step(Forge24.Body b,Forge24.Cell bath,double dt,double kPa){
         prepare(dt,kPa);
+        if(flow!=null){
+            flow.extract(grid.n-1,bath,dt);
+            if(grid.face!=null)flow.extract(0,bath,dt);
+        }
         surface(grid.n-1,bath,dt,b);
         if(grid.face!=null)surface(0,bath,dt,b);
         for(int i=0;i<grid.n;i++)excess[i]=grid.cells[i].q[0]-capacity[i];
     }
     void output(){
+        if(flow!=null)flow.output();
         prepare(0,pressure);
         long bound=0,held=0,free=0;
         double[] mean=new double[3];

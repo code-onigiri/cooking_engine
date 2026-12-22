@@ -6,6 +6,7 @@ class Material32 extends PanLayers31 {
     // combined inventory of both identical halves, ordered cut face -> skin.
     // Constant mean density, isotropic or fiber-weighted deformation in material coordinates.
     // radius is the reference path (also the whole path after splitting).
+    boolean flowMode(){return water!=null&&water.flow!=null;}
     Water36 water;
     boolean deform;
     final long initialMg;
@@ -88,8 +89,14 @@ class Material32 extends PanLayers31 {
                 for(int j=0;j<2;j++){
                     int k=j==0?5:4;
                     double amount=(bath.q[k]*(double)a.q[0]-a.q[k]*(double)bath.q[0])/(a.q[0]+bath.q[0]);
+                    if(k==4&&flowMode())amount=(bath.dissolved()*a.q[0]-a.dissolved()*bath.q[0])/(a.q[0]+bath.q[0]);
                     saltCarry[j]+=amount*r*(j==0?1:.72);
                     long mg=(long)saltCarry[j];saltCarry[j]-=mg;
+                    if(k==4&&flowMode()){
+                        if(mg>0)Flow37.dissolved(bath,a,mg);
+                        if(mg<0)Flow37.dissolved(a,bath,-mg);
+                        continue;
+                    }
                     if(mg>0)Forge24.move(bath,a,k,mg);
                     if(mg<0)Forge24.move(a,bath,k,-mg);
                 }
@@ -174,7 +181,11 @@ class Material32 extends PanLayers31 {
         carry[i][slot]=x-whole;
         Forge24.Cell a=cells[i-1],b=cells[i];
         if(whole<0){Forge24.Cell swap=a;a=b;b=swap;}
-        if(whole!=0)Forge24.move(a,b,k,min(abs(whole),max(0,a.mass()-1)));
+        if(whole==0)return;
+        long qty=min(abs(whole),max(0,a.mass()-1));
+        if(flowMode()&&k==0)water.flow.transport(a,b,qty,i,whole<0?0:1);
+        else if(flowMode()&&k==4)Flow37.dissolved(a,b,qty);
+        else Forge24.move(a,b,k,qty);
     }
     void transfer(int i,double dt){
         Forge24.Cell a=cells[i-1],b=cells[i];
@@ -185,7 +196,10 @@ class Material32 extends PanLayers31 {
         // The normalized relaxation time also depends on both cell volumes.
         double dose=D*dt*(1/volume[i-1]+1/volume[i])/(path()*dx);
         if(wa>0&&wb>0){
-            flux(i,0,5,(a.q[5]*wb-b.q[5]*wa)/sum*Forge24.rate(dose));
+            double saltDose=dose;
+            if(flowMode()&&water.flow.A>0)
+                saltDose*=Flow37.rootD(water.flow.A,water.flow.E,.5*(a.t+b.t))/D;
+            flux(i,0,5,(a.q[5]*wb-b.q[5]*wa)/sum*Forge24.rate(saltDose));
             flux(i,1,4,(a.dissolved()*wb-b.dissolved()*wa)/sum*Forge24.rate(.7*dose));
             a.diffuseTaste(b,Forge24.rate(dose));
         }

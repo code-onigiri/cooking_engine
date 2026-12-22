@@ -43,6 +43,8 @@ class Trial(list):
     shrink = False
     fiber = None
     water36 = False
+    flow37 = False
+    covered37 = False
     grid = None
     pan = None
 
@@ -66,6 +68,12 @@ def parse(text):
             case ['env', sec, temp, h] if trial and trial.grid:
                 trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
             case ['pan', metal, temp, kg, cm, *extra] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+                if extra[1:]==['cells','flow','lid']:
+                    trial.covered37=True
+                    extra.pop()
+                if extra[1:]==['cells','flow']:
+                    trial.flow37=True
+                    extra[2]='water'
                 if extra[1:]==['cells','water']:
                     trial.water36=True
                     extra.pop()
@@ -142,11 +150,13 @@ def compile_trials(trials, pieces=False):
             yield 'vessel28'
         if trial.pan:
             yield 'setup29 '+' '.join(map(str, trial.pan))
+        if trial.covered37:
+            yield 'cover37'
         count = 0
         available = {}
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
-                mm = thickness(a) if structured else 0
+                mm = (2 if trial.flow37 and a=="kelp" else thickness(a)) if structured else 0
                 if trial.grid:
                     if c>100:
                         raise ValueError('多層計算の初期温度は100℃以下です')
@@ -167,7 +177,9 @@ def compile_trials(trials, pieces=False):
                         mode=trial.fiber+'35' if trial.fiber else 'shape34'
                     if trial.water36:
                         mode='muscle36' if ROLES.get(a,a) in ('chicken','pork','beef','jp11127') else 'water36'
-                    yield f'{mode} {target} {trial.layers}'
+                        if trial.flow37:
+                            mode='meat37' if mode=='muscle36' else 'flow37'
+                    yield f'{mode} {target} {trial.layers}'+(f' {a}' if trial.flow37 else '')
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
             elif op == 'press':
@@ -211,6 +223,13 @@ def split_output(raw):
                                          trace=[])
         elif line.startswith('#input,'):
             snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#flow37,'):
+            snapshots[-1]['parts'][-1]['flow37']=dict(zip(
+                'salt_in salt_out sugar_in sugar_out glu_in glu_out gelatin'.split(),
+                map(float,line.split(',')[1:]),strict=True))
+        elif line.startswith('#umami37,'):
+            snapshots[-1]['parts'][-1]['umami_mg']=dict(zip(
+                ('glu','imp','gmp'),map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#water36,'):
             snapshots[-1]['parts'][-1]['water36']=dict(zip(
                 'bound held free incoming outgoing kPa myosin collagen_group actin'.split(),
@@ -340,6 +359,8 @@ def compact_pan(trial):
     out.shrink = trial.shrink
     out.fiber = trial.fiber
     out.water36 = trial.water36
+    out.flow37 = trial.flow37
+    out.covered37 = trial.covered37
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
@@ -441,6 +462,7 @@ def run(text, pieces=False, compact=False):
         previous = {}
         run_key = None
         phase = {}
+        tracer_total = None
         liquid = []
         total = 0
         for j, action in enumerate(trial):
@@ -456,7 +478,7 @@ def run(text, pieces=False, compact=False):
                 exposure = Counter()
                 if op == 'add':
                     total += int(b*1000+.5)
-                    if not trial.grid and not thickness(a):
+                    if not trial.grid and not thickness(a) and not (trial.flow37 and a=="kelp"):
                         liquid.append(a)
                 # Re-evaluate a continuous firing interval from its true start.
                 # Inspection points must not change the recipe history.
@@ -504,6 +526,14 @@ def run(text, pieces=False, compact=False):
                             if op in ('add','cut','press'):
                                 th['trace']=[]
                     audit_phase(phase)
+                    if trial.flow37:
+                        totals=[math.fsum(p['umami_mg'][key] for p in phase['parts'])
+                                for key in ('glu','imp','gmp')]
+                        if op!='add' and tracer_total is not None and any(
+                                not math.isclose(x,y,abs_tol=1e-7,rel_tol=1e-9)
+                                for x,y in zip(totals,tracer_total,strict=True)):
+                            raise RuntimeError('うま味指標の収支が一致しません')
+                        tracer_total=totals
                 if r['mass_mg'] + phase['vapor_mg'] != total:
                     raise RuntimeError('鍋の質量が一致しません')
                 hot = max(exposure['rice'], exposure['grain'])

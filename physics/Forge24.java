@@ -277,6 +277,13 @@ public class Forge24 {
     double pores(){return bubbles.pores+(bubbles.small+bubbles.medium+bubbles.large)*.54*Bubble18.expand(min(99,core.t),.94);}
     void diffuse(Cell a,Cell b,int k,int slot,double r){
         if(min(a.q[W],b.q[W])==0)return;
+        if(k==U&&thermal instanceof Material32 m&&m.flowMode()){
+            double amount=(a.dissolved()*b.q[W]-b.dissolved()*a.q[W])/(a.q[W]+b.q[W]);
+            long mg=count(slot,amount*r);
+            if(mg>0)Flow37.dissolved(a,b,mg);
+            if(mg<0)Flow37.dissolved(b,a,-mg);
+            return;
+        }
         double eq=(a.q[k]*(double)b.q[W]-b.q[k]*(double)a.q[W])/(a.q[W]+b.q[W]);
         long x=count(slot,eq*r);
         if(x>0)move(a,b,k,x);else move(b,a,k,-x);
@@ -337,6 +344,14 @@ public class Forge24 {
                 a.diffuseTaste(l,r);if(!(thermal instanceof Material32))b.diffuseTaste(a,r*.35);
                 for(int j=0;j<notes.length;j++){
                     double d=(notes[j]*bath.mass()-bath.notes[j]*mass())/(mass()+bath.mass())*flow;
+                    if(water36!=null&&water36.flow!=null)d=Flow37.exchange(this,bath,j,flow);
+                    notes[j]-=d;bath.notes[j]+=d;
+                }
+            }
+            if(l.q[W]==0&&l.q[F]>0&&water36!=null&&water36.flow!=null){
+                double flow=rate(dt*.009*fac*(1+stir));
+                for(int j=0;j<notes.length;j++){
+                    double d=Flow37.exchange(this,bath,j,flow);
                     notes[j]-=d;bath.notes[j]+=d;
                 }
             }
@@ -660,6 +675,7 @@ public class Forge24 {
     double balance(){
         return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
     }
+    boolean covered37;
     double load36;
     double startT,area29,energyIn,lossJ,foodJ,surfaceHot;
     double[][] trace=new double[0][];
@@ -700,7 +716,7 @@ public class Forge24 {
                 double cap=cut.cap();
                 double input=(initial-cut.t)*cap*rate(h*area*share*1250*(.55+.65*stir)/cap);
                 cut.heat(input);qsum+=input;grid.cutJ+=input;grid.energy+=input;
-                grid.vent(this,area*(1-share),h,stir);
+                if(!covered37||cut.t>100)grid.vent(this,area*(1-share),h,stir);
                 grid.project(b);
                 area*=1-share;
             }
@@ -710,7 +726,7 @@ public class Forge24 {
             a.heat(q);qsum+=q;
             if(b.thermal!=null)b.thermal.energy+=q;
             b.evaporate(this);
-            if(a.t>20&&a.q[W]>0){
+            if(!covered37&&a.t>20&&a.q[W]>0){
                 double drive=max(0,pressure(a.t)*a.activity()-.5*pressure(20));
                 double mg=area*drive*5500*(.6+.4*stir)*h;
                 if(b.thermal instanceof Material32 m&&m.water!=null)
@@ -784,19 +800,21 @@ public class Forge24 {
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
             }
+            case "cover37"->covered37=true;
             case "press36"->{
                 load36=num(p,1);require(load36>=0&&load36<=100);
                 for(Body b:all.values())if(b.thermal instanceof Material32 m&&m.water!=null)
                     m.water.prepare(0,load36);
             }
-            case "water36","muscle36","couple31","cells32","shape34","plane35","normal35"->{
+            case "flow37","meat37","water36","muscle36","couple31","cells32","shape34","plane35","normal35"->{
                 Body b=body(p[1]);
                 require(area29>0&&b.mm>0&&b.thermal==null);
                 b.thermal=!p[0].equals("couple31")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
                 if(b.thermal instanceof Material32 m){
                     m.axis=p[0].equals("plane35")?1:p[0].equals("normal35")?2:0;
-                    if(p[0].endsWith("36")){
-                        m.water=new Water36(m,b,p[0].equals("muscle36"));
+                    if(p[0].endsWith("36")||p[0].endsWith("37")){
+                        m.water=new Water36(m,b,p[0].equals("muscle36")||p[0].equals("meat37"));
+                        if(p[0].endsWith("37"))m.water.flow=new Flow37(m.water,p[3]);
                         m.water.prepare(0,load36);
                         if(m.water.meat)m.axis=1;
                     }
@@ -977,6 +995,7 @@ public class Forge24 {
                     b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.patch,b.toast,b.charred,b.frySeconds})
                 line.append(",").append(v);
             System.out.println(line);
+            if(e.area29>0)System.out.println("#umami37,"+(a.taste[0]+b.core.taste[0])+","+(a.taste[1]+b.core.taste[1])+","+(a.taste[2]+b.core.taste[2]));
             if(b.thermal!=null)b.thermal.output();
             if(e.area29>0){
                 StringBuilder quantities=new StringBuilder("#matter");
