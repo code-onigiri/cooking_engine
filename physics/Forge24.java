@@ -1,0 +1,906 @@
+import java.util.*;
+import java.nio.file.*;
+import java.io.*;
+import static java.lang.Math.*;
+
+/** Discrete food parcels. The ledger holds actual mg. Air is tracked separately. */
+public class Forge24 {
+ static final int W=0,F=1,P=2,S=3,U=4,N=5,R=6,K=7;
+ static final double[] cp={.00418,.002,.0017,.00145,.00145,.00145,.00145};
+ static final Map<String,double[]> library=new TreeMap<>();
+ static double clamp01(double x){return min(1,max(0,x));}
+ static double rate(double x){return -expm1(-max(0,x));}
+ static void require(boolean ok){if(!ok)throw new IllegalArgumentException("invalid operation");}
+ static final class Cell {
+    final double[] taste=new double[8];
+    void diffuseTaste(Cell dst,double f){
+        double sum=q[W]+dst.q[W];if(sum==0)return;
+        for(int j=0;j<8;j++){
+            double d=(taste[j]*dst.q[W]-dst.taste[j]*q[W])/sum*f;
+            taste[j]-=d;dst.taste[j]+=d;
+        }
+    }
+    final double[] tr=new double[5]; // MSG, added sucrose, vanilla, citric acid, caffeine (mg)
+
+    // Physical subsets of the original W, F, U, R and P ledger. Units mg, J, degrees C.
+    double ice,diam,crystal,cb,iv,v,network,acid,dairy,acidGel,peakIce,seed,energy;
+    double bound(){return min(q[W],.55*q[P]+.28*q[S]*gel+.09*(q[R]-acid));}
+    double dissolved(){return max(0,q[U]-crystal);}
+    double ionic(){return q[N]*1000./58.44/max(1,q[W]-ice);}
+    double ph(){
+        // Effective titration slope, mmol H+ per pH. Acid is lactic acid equivalent.
+        double buffer=(.003*q[W]+.68*q[P])/1000;
+        return max(2.2,(dairy>0?6.68:6.8)-(acid/90.08)/max(.0001,buffer));
+    }
+    double awAt(double liquid){
+        if(liquid<=0)return 0;
+        double m=liquid/18.015,u=dissolved()/342.30;
+        double x=u/(m+u),salts=1.85*q[N]/58.44+acid/90.08+.0045*dairy/58.44*1.85;
+        return m/(m+u+salts)*exp(-6.47*x*x);
+    }
+    double activity(){
+        double w=max(0,q[W]-ice);
+        if(w==0)return 0;
+        double db=w/max(1,mass()-q[W]);
+        // Potato chip anchors on a dry basis, smooth high-moisture tail.
+        double sorb=db<.0065?.076*db/.0065:db<.029?.076+.134*(db-.0065)/.0225:
+             1-.79*exp(-9*(db-.029));
+        double matrix=clamp01((q[S]+q[P]+q[R]-acid)/(1.+mass()-q[W]-q[F]-q[U]-q[N]));
+        return awAt(w)*(1-matrix*(1-sorb));
+    }
+    static double sol(double x){
+        double[] a={1.79,2.039,2.381,2.873,3.621,4.87};
+        double k=max(0,min(4.999999,x/20));int i=(int)k;
+        return a[i]+(a[i+1]-a[i])*(k-i);
+    }
+    void freeze(double stir,double dt){
+        if(q[W]==0||ice==0&&t>=0)return;
+        // enthalpy H=C*T-L*m. Chemical potential from liquid water activity.
+        final double latent=.33355;
+        double c=cap(),h=c*t-latent*ice,old=ice,hi=max(0,q[W]-bound()),lo=0;
+        double all=hi;
+        if(h>=0||hi==0)hi=0;
+        else if(awAt(all)>=.999999999)hi=min(all,-h/latent);
+        else{
+            for(int i=0;i<26;i++){
+                double trial=(lo+hi)/2,tc=(h+latent*trial)/c;
+                double eql=exp(6010/8.3144626*(1/273.15-1/(273.15+min(0,tc))));
+                if(tc<0&&awAt(all-trial)>eql)lo=trial;else hi=trial;
+            }
+            hi=lo;
+        }
+        ice=hi;t=(h+latent*ice)/c;
+        if(ice<.01){diam=0;peakIce=0;return;}
+        double frac=ice/q[W];
+        if(old<.01)diam=5+14*(1-stir);
+        if(ice>old){
+            double growth=(ice-old)/q[W];
+            double size=25+55*(1-stir);
+            if(peakIce<.42)diam+= (size-diam)*rate(8*growth);
+            else diam*=cbrt(ice/max(old,.01));
+        }else if(frac<peakIce-.01)diam*=1+.4*(old-ice)/q[W];
+        peakIce=max(peakIce,frac);
+        diam=min(500,diam);
+    }
+    void chemistry(double dt,double stir){
+        double liquid=max(0,q[W]-ice);
+        if(q[U]>0){
+            double target=max(0,q[U]-sol(t)*liquid);
+            if(q[W]==0)crystal=q[U];
+            else if(ice<.01){
+                double k=target>crystal?.00035+.006*stir+.02*seed:.03+.09*stir;
+                crystal+=(target-crystal)*rate(dt*k);
+            }
+            crystal=clamp(crystal,0.,(double)q[U]);
+        }
+        if(cb>0){
+            double m4=iv*rate(dt*max(0,t-27.5)*.08),m5=v*rate(dt*max(0,t-33.8)*.055);
+            iv-=m4;v-=m5;
+            double liquidFat=max(0,cb-iv-v);
+            double nuclei=clamp01(80*v/cb);
+            double j4=.006*clamp01((27.5-t)/5)*(1-.96*nuclei);
+            double j5=clamp01((33.8-t)/6)*(.000043+.0007*stir+.006*nuclei)*clamp01((t-4)/16);
+            // Slow nucleation in the working window. Faster bulk solidification below it.
+            double growth=liquidFat*rate((j4+j5)*dt*(.018+.982*clamp01((26-t)/4)));
+            if(j4+j5>0){iv+=growth*j4/(j4+j5);v+=growth*j5/(j4+j5);}
+            // Shear disperses seeds in the working window. Excess temperature erases the network.
+            double window=clamp01((t-23)/3)*clamp01((34-t)/2);
+            network+=(1-network)*rate(.026*dt*stir*window*clamp01(40*v/cb));
+            network*=exp(-dt*.06*max(0,t-33.8));
+        }
+        if(dairy>0){
+            double drive=clamp01((5.2-ph())/.6);
+            acidGel+=(1-acidGel)*rate(dt*.018*drive*(1+.25*min(1,ionic())));
+        }
+    }
+    double modulus(){return cb<=0?0:pow(clamp01((iv+v)/cb),2)*(97.6+329.4*network)*clamp01(cb/(.28*mass()));}
+    void subset(Cell dst,int k,double f){
+        if(k==W)for(int j=0;j<8;j++){double d=taste[j]*f;taste[j]-=d;dst.taste[j]+=d;}
+        if(k==U||k==R)for(int j=0;j<5;j++)if((j==1)==(k==U)){
+            double moved=tr[j]*f;dst.tr[j]+=moved;tr[j]-=moved;
+        }
+        if(k==W){double m=ice*f;if(m>0)dst.diam=(dst.diam*dst.ice+diam*m)/(dst.ice+m);
+            dst.ice+=m;ice-=m;dst.peakIce=max(dst.peakIce,peakIce);}
+        if(k==U){dst.crystal+=crystal*f;crystal*=1-f;}
+        if(k==R){dst.acid+=acid*f;acid*=1-f;}
+        if(k==P){
+            double m=dairy*f;
+            if(m>0)dst.acidGel+=(acidGel-dst.acidGel)*m/(dst.dairy+m);
+            dst.dairy+=m;dairy*=1-f;
+        }
+        if(k==F){
+            double m=cb*f;
+            if(m>0)dst.network+=(network-dst.network)*m/(dst.cb+m);
+            dst.cb+=m;dst.iv+=iv*f;dst.v+=v*f;cb*=1-f;iv*=1-f;v*=1-f;
+        }
+    }
+    void validate(){
+        require(ice>=0&&ice<=q[W]+1e-5&&crystal>=0&&crystal<=q[U]+1e-5&&iv>=0&&v>=0&&iv+v<=cb+1e-5&&cb<=q[F]+1e-5&&acid<=q[R]+1e-5&&dairy<=q[P]+1e-5&&Double.isFinite(activity()+network+ph()+diam));
+    }
+    long[] q=new long[K];
+    double t=20,gel,den,soft,brown,burn;
+    long mass(){long n=0;for(long x:q)n+=x;return n;}
+    double cap(){double n=0;for(int i=0;i<K;i++)n+=cp[i]*q[i];return n;}
+    void add(int i,long mg,double temp){
+        if(mg<=0)return;
+        t+=(temp-t)*(mg*cp[i]/(cap()+mg*cp[i]));q[i]+=mg;
+    }
+    void heat(double j){double c=cap();if(c>0)t+=j/c;}
+    void react(double dt){
+        double hydration=clamp01(q[W]/(1.+1.4*q[S]));
+        double step=q[S]==0?0:(1-gel)*rate(.14*dt*clamp01((t-55)/28)*hydration);
+        gel+=step;heat(-step*q[S]*.009);
+        double salt=q[N]/(1.+q[W]);
+        if(q[P]>0)den+=(1-den)*rate(dt*(.027*clamp01((t-51+min(4,100*salt))/9)+.12*clamp01((t-63)/14)));
+        soft+=(1-soft)*rate(.003*dt*clamp01((t-70)/25)*hydration);
+        double dry=clamp01(1-q[W]/(.65*mass()+1));
+        brown+=dt*dry*clamp01((t-108)/55)*clamp01((q[P]+q[S]+q[U]*3.)/(1+mass()*.15));
+        burn+=dt*dry*max(0,t-175)/65;
+    }
+ }
+ static long move(Cell a,Cell b,int k,long qty){
+    long m=min(a.q[k],max(0,qty));if(m==0)return 0;
+    if(k==S)b.gel+=(a.gel-b.gel)*m/(b.q[S]+m);
+    if(k==P)b.den+=(a.den-b.den)*m/(b.q[P]+m);
+    a.subset(b,k,(double)m/a.q[k]);b.add(k,m,a.t);a.q[k]-=m;return m;
+ }
+ static void portion(Cell a,Cell b,double f){
+    double ratio=f*a.mass()/(1e-15+b.mass()+f*a.mass());
+    b.soft+=(a.soft-b.soft)*ratio;b.brown+=(a.brown-b.brown)*ratio;b.burn+=(a.burn-b.burn)*ratio;
+    for(int i=0;i<K;i++)move(a,b,i,round(a.q[i]*f));
+ }
+ static void exchange(Cell a,Cell b,double conductance,double dt){
+    double ca=a.cap(),cb=b.cap();if(min(ca,cb)<=0)return;
+    double c=ca*cb/(ca+cb),q=(a.t-b.t)*c*rate(dt*conductance/c);
+    a.heat(-q);b.heat(q);
+ }
+ static final class Body {
+    final double[] notes=new double[3];
+    // A thin representative crust within the shell. Relative strength and fracture proxies.
+    double crust,crustAw=1,crustWater=1,damage22,previousLoss;
+    void texture(double dt,double env){
+        if(mm<=0||mass()==0)return;
+        Cell a=shell;
+        double delta=max(0,evaporated-previousLoss);previousLoss=evaporated;
+        double eligible=clamp01((a.q[S]+a.q[P])/(1.+.3*a.mass()));
+        double hot=clamp01((max(patch,a.t)-103)/35);
+        double dried=clamp01(evaporated/(mass()*.14+1));
+        crust+=(1-crust)*rate(dt*.065*hot*dried*eligible);
+        double dry=max(1,a.mass()-a.q[W]);
+        double eq=min(2,a.q[W]/dry);
+        if(crust<.0001)crustWater=eq;
+        else {
+            double wet=clamp01(core.q[W]/(.7*core.mass()+1));
+            double inflow=(.00062+.00032*damage)*wet*(1-hot);
+            double capillary=clamp01(coverWater/(dry+.01));
+            crustWater+=(eq-crustWater)*rate((.004+.030*capillary)*dt*(1-hot))+inflow*dt;
+            crustWater*=exp(-dt*.12*hot-delta/(dry*.12));
+            crustWater=clamp(crustWater,0.,min(2,eq*12));
+        }
+        double d=crustWater;
+        crustAw=(d<.0065?.076*d/.0065:d<.029?.076+.134*(d-.0065)/.0225:1-.79*exp(-9*(d-.029)))*a.awAt(max(.001,a.q[W]));
+    }
+    double crisp(){return crust*clamp01((.75-crustAw)/.27)*(1-damage22);}
+    // Normalized peak stress for a plate and work to first fracture under a linear ramp
+    double breakStrain(){return .012+.16*crustAw;}
+    double elastic(){return crust*(1-damage22)*(.045+.955*pow(1-crustAw,2));}
+    double breakWork(){return .5*elastic()*pow(breakStrain(),2);}
+    double hardness(){return pow(shell.ice/(1.+shell.q[W]),2)/(1+air)+shell.modulus()/427+.3*shell.acidGel;}
+    double toughness(){return crust*(.08+.92*crustAw)*(1-damage22);}
+    void bite(double strain){
+        require(strain>=0&&strain<=1);
+        double limit=breakStrain();
+        if(crust>0&&strain>limit)damage22+=(1-damage22)*rate((strain-limit)/.025);
+    }
+    void hold(double seconds,double temp,double stir,double dt){
+        require(seconds>0&&seconds<=86400&&temp>=-45&&temp<=100&&stir>=0&&stir<=1&&mm==0&&mass()>0);
+        Cell a=shell;
+        int n=(int)ceil(seconds/dt);double h=seconds/n;
+        for(int i=0;i<n;i++){
+            double gain=(temp-a.t)*rate((.009+.018*stir)*h)*a.cap();
+            a.energy+=gain;a.heat(gain);a.freeze(stir,h);a.chemistry(h,stir);
+            if(a.ice>0&&stir>0){
+                double foam=clamp01(24.*a.q[P]/mass())*clamp01((.95-a.ice/a.q[W])/.42);
+                air+=(foam-air)*rate(h*.009*stir);
+            }
+            if(a.t>0&&a.ice==0)air*=exp(-h*.003);
+        }
+    }
+    Cell shell=new Cell(),core=new Cell();
+    double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
+    double[] residual=new double[22];
+    Bubble18 bubbles=new Bubble18();
+    Emulsion16 liquid=new Emulsion16(0,0);
+    Body(double d){mm=d;}
+    long mass(){return shell.mass()+core.mass();}
+    long q(int i){return shell.q[i]+core.q[i];}
+    long count(int i,double n){double v=n+residual[i];long m=(long)v;residual[i]=v-m;return m;}
+    double active(){return mm==0?1:clamp01(2.5/mm);}
+    void mixTo(Body b,double f){
+        double transferred=mass()*f,ratio=transferred/(transferred+b.mass()+1e-12);
+        b.crust+=(crust-b.crust)*ratio;b.crustWater+=(crustWater-b.crustWater)*ratio;b.crustAw+=(crustAw-b.crustAw)*ratio;
+        b.damage22+=(damage22-b.damage22)*ratio;b.previousLoss+=previousLoss*f;previousLoss*=1-f;
+        b.damage+=(damage-b.damage)*ratio;b.coat+=(coat-b.coat)*ratio;b.clumps+=(clumps-b.clumps)*ratio;
+        b.emul+=emul*f; emul*=1-f;
+        for(int j=0;j<3;j++){b.notes[j]+=notes[j]*f;notes[j]*=1-f;}
+        b.aroma+=aroma*f;aroma*=1-f;
+        b.air+=air*f;air*=1-f;
+        b.coverWater+=coverWater*f;coverWater*=1-f;b.film+=film*f;film*=1-f;b.absorbed+=absorbed*f;absorbed*=1-f;
+        b.liquid.drops+=liquid.drops*f;liquid.drops*=1-f;
+        b.liquid.cream+=liquid.cream*f;liquid.cream*=1-f;
+        b.retro+=(retro-b.retro)*ratio;
+        b.patch+=(patch-b.patch)*ratio;b.toast+=(toast-b.toast)*ratio;b.charred+=(charred-b.charred)*ratio;if(net>0||b.net==0)b.net+=(net-b.net)*ratio;b.lock+=(lock-b.lock)*ratio;
+        b.released+=released*f;released*=1-f;b.evaporated+=evaporated*f;evaporated*=1-f;b.bubbles.small+=bubbles.small*f;bubbles.small*=1-f;
+        b.bubbles.medium+=bubbles.medium*f;bubbles.medium*=1-f;
+        b.bubbles.large+=bubbles.large*f;bubbles.large*=1-f;
+        b.bubbles.pores+=bubbles.pores*f;bubbles.pores*=1-f;
+        portion(shell,b.shell,f);portion(core,b.mm==0?b.shell:b.core,f);
+    }
+    void knead(double h,double input,double rest){
+        Mechanics19 m=new Mechanics19(h);m.work=work;m.tension=tension;m.damage=damage;
+        m.knead(input);m.relax(rest);work=m.work;tension=m.tension;net=m.measure().net();
+    }
+    void gas(double ml){
+        bubbles.step(ml,0,0,20,0,.54,.94);
+    }
+    double pores(){return bubbles.pores+(bubbles.small+bubbles.medium+bubbles.large)*.54*Bubble18.expand(min(99,core.t),.94);}
+    void diffuse(Cell a,Cell b,int k,int slot,double r){
+        if(min(a.q[W],b.q[W])==0)return;
+        double eq=(a.q[k]*(double)b.q[W]-b.q[k]*(double)a.q[W])/(a.q[W]+b.q[W]);
+        long x=count(slot,eq*r);
+        if(x>0)move(a,b,k,x);else move(b,a,k,-x);
+    }
+    double solids(){return (shell.q[S]*shell.gel+core.q[S]*core.gel+shell.q[P]*shell.den+core.q[P]*core.den)/(1.+mass());}
+    double thick(){return clamp01(1-exp(-6*solids()-2*liquid.drops/(1.+mass())-1.8*q(U)/(1.+mass())));}
+    void phases(double dt,double stir){
+        Cell a=shell;
+        liquid.water=a.q[W];liquid.oil=a.q[F];liquid.yolk=emul;
+        if(liquid.drops+liquid.cream>a.q[F]){
+            double z=a.q[F]/(liquid.drops+liquid.cream);liquid.drops*=z;liquid.cream*=z;
+        }
+        if(a.q[W]>0&&a.q[F]>0){
+            if(stir>.1)liquid.mix(dt,0,3.5,.65*stir);else liquid.rest(dt);
+        }
+        if(a.q[W]>0&&a.q[P]>0&&stir>.6){
+            double target=7*clamp01(9.*a.q[P]/mass())/(1+50.*a.q[F]/mass())*(1-a.den);
+            air+=(target-air)*rate(dt*.016*stir);
+        }else air*=exp(-dt*.001*(1-a.den));
+    }
+    void evaporate(Engine e){
+        Cell a=shell;
+        if(a.t<=100||a.q[W]==0)return;
+        long m=min(a.q[W],(long)((a.t-100)*a.cap()/2.26));
+        if(m>0){a.heat(-2.26*m);a.q[W]-=m;e.vapor+=m;evaporated+=m;}
+    }
+    void step(Engine e,Body bath,double temp,double stir,double dt){
+        if(mass()==0)return;
+        Cell a=shell,b=core;
+        boolean in=bath!=null&&bath!=this&&bath.mass()>0;
+        Cell l=in?bath.shell:null;
+        double size=max(.1,mm),fac=active(),g=mass()*.001;
+        double phi=pores()/(pores()+g/1.14);
+        double heat=(mm==0?.10:.075*pow(fac,.72))*(.55+.65*stir);
+        double surroundings=temp;
+        if(in){
+            double wet=clamp01(l.q[W]/(mass()*.5+1)),oil=clamp01(l.q[F]/(mass()*.6+1));
+            exchange(a,l,g*fac*(.07+.50*wet+.18*oil)*(1+stir),dt);
+            surroundings+=(l.t-temp)*max(wet,oil);
+            heat*=1-max(wet,oil);
+            if(l.q[W]>0){
+                double r=rate(dt*(.005+.018*stir)*fac);
+                diffuse(l,a,N,0,r);diffuse(l,a,U,1,r*.72);
+                double cap=max(0,2.1*q(S)+.35*q(P)-q(W));
+                move(l,a,W,count(2,cap*rate(dt*.006*fac*clamp01((l.t-45)/40))));
+                move(a,l,S,count(3,a.q[S]*rate(dt*.00032*a.gel*fac*(1+stir))));
+                move(a,l,P,count(4,a.q[P]*rate(dt*.00022*(1-a.den)*fac)));
+                double flow=rate(dt*.009*fac*(1+stir));
+                double x=(aroma*bath.mass()-bath.aroma*mass())/(mass()+bath.mass())*flow;
+                aroma-=x;bath.aroma+=x;
+                a.diffuseTaste(l,r);b.diffuseTaste(a,r*.35);
+                for(int j=0;j<3;j++){
+                    double d=(notes[j]*bath.mass()-bath.notes[j]*mass())/(mass()+bath.mass())*flow;
+                    notes[j]-=d;bath.notes[j]+=d;
+                }
+            }
+            if(l.q[F]>0){
+                double film=max(0,mass()*.038*fac-a.q[F]*.55);
+                this.film+=move(l,a,F,count(5,film*rate(dt*.24)));
+            }
+            if(l.q[P]>0&&stir>0&&l.q[W]>0){
+                double bind=rate(dt*stir*.05*(1-l.den));
+                double delta=(1-coat)*bind*clamp01(l.q[P]/(.02*mass()+1));
+                coat+=delta;
+                double captured=min(.2,delta*.26*mass()/(1+l.mass()));
+                for(int k=0;k<K;k++)move(l,a,k,count(12+k,l.q[k]*captured));
+            }
+            if(l.t>75&&q(F)>0&&l.q[W]>0)move(a,l,F,count(6,a.q[F]*rate(dt*.00025)));
+        }
+        if(!e.panMode)a.t+=(temp-a.t)*rate(dt*heat*g/max(.1,a.cap()));
+        evaporate(e);
+        if(mm>0){
+            exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
+            double saltD=9.2e-10*exp(.018*(min(100,a.t)-20))*(1+damage+1.4*a.soft);
+            double r=rate(dt*saltD*1e6*12/(size*size));
+            diffuse(a,b,N,7,r);diffuse(a,b,U,8,.7*r);
+            double target=.30+(.10*b.den*clamp01(q(P)/(mass()*.14+1)));
+            double water=(target*q(W)-a.q[W])*rate(dt*(.006*fac+.004*stir));
+            long mw=count(9,water);
+            if(mw>0)move(b,a,W,mw);else move(a,b,W,-mw);
+            if(b.t>100&&b.q[W]>0){
+                double excess=(b.t-100)*b.cap();b.heat(-excess);a.heat(excess);
+            }
+            // Cumulative loss of holding capacity, bounded by structure, not a constant leak.
+            double muscle=clamp01((q(P)/(double)mass()-.10)*12)*clamp01(1-4.*q(S)/mass());
+            double denature=(a.q[P]*a.den+b.q[P]*b.den)/(1.+q(P));
+            double shrink=muscle*denature*clamp01((b.t-46)/34);
+            double free=max(0,.37*shrink*(q(W)+released+evaporated)-released-evaporated);
+            long loss=count(10,free*rate(dt*.023*(.5+fac)));
+            if(loss>0){
+                Cell dest=in?l:e.juice();
+                long outer=move(a,dest,W,min(a.q[W]/2,loss));
+                released+=outer+move(b,dest,W,loss-outer);
+            }
+            double suction=max(0,.19*evaporated-absorbed);
+            film=min(film,a.q[F]);
+            if(temp<80||a.t>125){
+                long oil=move(a,b,F,count(11,min(film,suction)*rate(dt*(temp<80?.09:.001))));
+                absorbed+=oil;film-=oil;
+            }
+            // Dry contact spots can be hotter than a moist shell. Diagnostic, no extra energy flux.
+            double exposed=clamp01(evaporated/(.14*mass()+1))*(1-.70*stir);
+            double eq=a.t+exposed*max(0,surroundings-a.t);
+            patch+=(eq-patch)*rate(dt*.4);
+            toast+=dt*clamp01((patch-110)/60)*exposed;
+            charred+=dt*max(0,patch-175)/50*exposed;
+            if(q(S)>0)clumps=clamp01(clumps+(1-clumps)*dt*.025*a.gel*(1-stir)*clamp01(a.q[W]/(a.mass()*.6+1))-clumps*rate(dt*stir*(.08+coat*.6)));
+            contact+=dt*(1-stir*.65);
+            if(bubbles.small+bubbles.medium+bubbles.large>0){
+                double fixed=rate(dt*.028*clamp01((b.t-60)/6)*(.5*b.gel+.5*b.den));
+                bubbles.step(0,dt/3500,dt*(1+3*(1-net))*1e-4,min(99,b.t),fixed,.54,.94);
+                lock+=(1-lock)*fixed;
+            }
+        }else phases(dt,stir);
+        evaporate(e);
+        a.freeze(stir,dt);b.freeze(0,dt);
+        a.chemistry(dt,stir);b.chemistry(dt,0);
+        a.react(dt);b.react(dt);texture(dt,temp);
+        if(q(S)>0){
+            double t=mm>0?b.t:a.t;
+            retro+=(1-retro)*rate(dt*.00003*clamp01((30-t)/25)*max(a.gel,b.gel));
+            retro*=exp(-dt*.05*clamp01((t-55)/20));
+        }
+        for(int j=0;j<3;j++)notes[j]*=exp(-dt*.0015*clamp01((a.t-30)/70));
+        aroma*=exp(-dt*.0015*clamp01((a.t-30)/70));
+    }
+ }
+ static final class Engine {
+    int mask; boolean clean=true;
+    Map<String,Body> all=new LinkedHashMap<>();
+    long[] input=new long[K];long vapor;
+    double clock;
+    Cell juice(){return all.computeIfAbsent("_juice",k->new Body(0)).shell;}
+    Body body(String id){return Objects.requireNonNull(all.get(id),id);}
+    Body create(String id,double mm){
+        require(mm>=0&&mm<=200&&all.size()<128&&!all.containsKey(id)&&id.matches("[a-zA-Z0-9_]+"));
+        Body b=new Body(mm);all.put(id,b);return b;
+    }
+    void add(String id,String key,double grams,double mm,double t){
+        require(grams>=.01&&grams<=100000&&t>=0&&t<=300);
+        double[] v=Objects.requireNonNull(library.get(key),key);
+        mask|=switch(key){case "water"->1;case "salt"->2;case "msg"->4;case "skim"->8;case "sugar"->16;case "vanilla"->32;case "cocoa"->64;case "cocoaButter"->256;default->128;};
+        int tag=switch(key){case "msg"->0;case "sugar"->1;case "vanilla"->2;case "citric"->3;case "caffeine"->4;default->-1;};
+        Body b=all.containsKey(id)?body(id):create(id,mm);
+        require(b.mm==mm);
+        long mg=round(grams*1000),left=mg;
+        double fraction=mg/(double)(b.mass()+mg);
+        b.clumps+=(v[7]*.85-b.clumps)*fraction;
+        b.emul+=mg*v[8];
+        double cumulative=0;
+        for(int i=0;i<K;i++){
+            cumulative+=v[i];long x=i==K-1?left:round(mg*cumulative/100)-(mg-left);
+            left-=x;input[i]+=x;
+            long shell=mm==0?x:round(.3*x);
+            for(Cell c:new Cell[]{b.shell,b.core}){
+                long amount=c==b.shell?shell:x-shell;
+                if(i==S&&amount>0)c.gel+=(v[7]-c.gel)*amount/(c.q[i]+amount);
+                double[] v24=tasteDB.get(key);
+                if(v24!=null)for(int j=0;j<8;j++)c.taste[j]+=v24[j]*amount;
+                c.add(i,amount,t);if(tag>=0)c.tr[tag]+=amount;
+                if(i==P)c.dairy+=amount*v[9];
+                if(i==F)c.cb+=amount*v[10];
+                if(i==R)c.acid+=amount*v[11];
+                if(i==U)c.crystal+=amount*v[12];
+            }
+        }
+    }
+    void heat(String list,String medium,double seconds,double temp,double stir,double step){
+        require(seconds>0&&seconds<=20000&&temp>=0&&temp<=500&&stir>=0&&stir<=1&&step>0);
+        Body bath=medium.equals("-")?null:body(medium);
+        require(bath==null||bath.mm==0);
+        Body[] items=list.equals("-")?new Body[0]:Arrays.stream(list.split(",")).map(this::body).toArray(Body[]::new);
+        require(new HashSet<>(Arrays.asList(items)).size()==items.length&&!Arrays.asList(items).contains(bath));
+        int n=(int)ceil(seconds/(temp>105?step/10:step));
+        for(int i=0;i<n;i++)tick(items,bath,temp,stir,seconds/n);
+    }
+    void tick(Body[] items,Body bath,double t,double s,double dt){
+        if(bath!=null)bath.step(this,null,t,s,dt);
+        for(Body z:items)z.step(this,bath,t,s,dt);
+        clock+=dt;
+    }
+    // Surface dressing. The component quantities, including topping water, remain in the ledger.
+    void dress(String from,String target,double fraction){
+        Body src=body(from),dst=body(target);
+        require(src!=dst&&src.mm==0&&dst.mm>0&&fraction>0&&fraction<=1);
+        long w=src.q(W);long m=src.mass();
+        src.mixTo(dst,fraction);
+        dst.coverWater+=w-src.q(W);
+        dst.coat=clamp01(dst.coat+(m-src.mass())/(.25*dst.mass()+1));
+    }
+    void oven(String names,double sec,double temp,double dt){
+        require(sec>0&&sec<=14400&&temp>=100&&temp<=500);
+        var a=Arrays.stream(names.split(",")).map(this::body).toArray(Body[]::new);
+        require(new HashSet<>(Arrays.asList(a)).size()==a.length);
+        Kitchen20.Zone[] z=new Kitchen20.Zone[a.length];
+        for(int i=0;i<a.length;i++){
+            var x=a[i];require(x.mm>0&&x.mass()>0);
+            double cap=min(x.q(W),x.coverWater)*.001;
+            double dry=(x.mass()-x.q(W))*.001;
+            double water=x.q(W)*.001-cap;
+            z[i]=new Kitchen20.Zone(dry,water,cap,x.mm,x.shell.t,x.core.t,x.net,x.bubbles);
+            z[i].gel=x.core.gel;z[i].set=x.core.den;z[i].lock=x.lock;
+        }
+        int n=(int)ceil(sec/dt);double h=sec/n;
+        var env=new Kitchen20.Heat(temp,false,0);
+        for(int j=0;j<n;j++){
+            for(var zone:z){
+                // vent mobile gas exceeding a strain-limited expansion before thermal lock
+                double expander=.54*Bubble18.expand(min(zone.core,99),.94);
+                double limit=max(0,zone.mass()*(.75+3*zone.net)-zone.gas.pores)/expander;
+                double v=zone.mobile();
+                if(v>limit){
+                    double f=limit/v;
+                    zone.gas.small*=f;zone.gas.medium*=f;zone.gas.large*=f;zone.gas.escaped+=v-limit;
+                }
+                zone.step(env,h);
+            }
+            for(int i=1;i<z.length;i++){
+                var x=z[i-1];var y=z[i];double c=x.mass(),d=y.mass();
+                double flow=(x.skin-y.skin)*c*d/(c+d)*rate(.012*h);
+                x.skin-=flow/c;y.skin+=flow/d;
+            }
+        }
+        for(int i=0;i<a.length;i++){
+            Body x=a[i];var u=z[i];u.audit();
+            long evap=min(x.q(W),round(u.evap*1000)),first=min(x.shell.q[W],evap);
+            x.shell.q[W]-=first;x.core.q[W]-=evap-first;x.evaporated+=evap;vapor+=evap;
+            x.coverWater=round(u.cover*1000);
+            x.shell.t=u.skin;x.core.t=u.core;x.lock=u.lock;
+            if(x.q(S)>0){x.core.gel=u.gel;x.shell.gel=max(x.shell.gel,u.gel);}
+            if(x.q(P)>0){x.core.den=u.set;x.shell.den=max(x.shell.den,u.set);}
+            x.shell.brown+=u.brown;x.shell.burn+=u.burn;x.bubbles=u.gas;
+        }
+        clock+=sec;
+    }
+    // Power-limited pan node. Ambient exchange occurs here, not twice in the parcel.
+    double panCap,panT=20,resistance,adhesion;
+    void pan(double kg,double cpMetal,double t,double r,double stick){
+        require(kg>0&&cpMetal>0&&t>=0&&t<=500&&r>=0&&stick>=0);
+        panCap=kg*cpMetal;panT=t;resistance=r;adhesion=stick;
+    }
+    void fry(String names,String medium,double seconds,double watts,double stir,double dt){
+        require(panCap>0&&watts>=0&&watts<=10000&&seconds>0&&seconds<=3600&&stir>=0&&stir<=1);
+        Body bath=body(medium);require(bath.mm==0);
+        Body[] items=Arrays.stream(names.split(",")).map(this::body).toArray(Body[]::new);
+        require(!Arrays.asList(items).contains(bath)&&new HashSet<>(Arrays.asList(items)).size()==items.length);
+        int n=(int)ceil(seconds/(dt/10));double h=seconds/n;
+        double total=bath.mass();for(var b:items)total+=b.mass();
+        for(int j=0;j<n;j++){
+            panT+=h*(watts-4*(panT-20))/panCap;
+            require(panT<=550);
+            for(int k=-1;k<items.length;k++){
+                Body b=k<0?bath:items[k];Cell x=b.shell;
+                if(x.mass()==0)continue;
+                double conductance=42*(.15+.85*b.mass()/total)*(.5+.7*stir)/(1+resistance*1500);
+                double c=x.cap()*panCap/(x.cap()+panCap),heat=(panT-x.t)*c*rate(h*conductance/c);
+                panT-=heat/panCap;x.heat(heat);b.evaporate(this);
+                b.stuck+=h*adhesion*clamp01((panT-90)/80)*(1-stir)*clamp01((x.q[P]+x.q[S])/(1.+x.mass()));
+            }
+            panMode=true;
+            tick(items,bath,panT,stir,h);panMode=false;
+        }
+    }
+    boolean panMode;
+    void whip(Body x,double sec){
+        require(x.mm==0&&x.mass()>0&&sec>=0&&sec<3600&&abs(x.shell.t-10)<.01);
+        double fat=x.q(F)/(double)x.mass();
+        require(fat>=.36&&fat<=.400001);
+        double a=(fat-.36)/.04,k=1.70814361-.27792271*a;
+        double[] p={1./270,k,(1.3-.26*a)/rate(k),9*log((1.3-.26*a)/(.76-.37*a)),.014+(fat*100-30)*.034/15,5.3,1,
+          .9747625*x.q(F),.1885875*x.q(F),.015325*x.q(F)};
+        var cream=new Dairy17(p);
+        x.whipped+=sec;cream.advance(x.whipped);clock+=sec;
+        x.air=cream.air;x.inversion=cream.inversion;x.viscosity=cream.mu;
+    }
+    void separate(Body src,String id){
+        require(src.mm==0&&src.inversion>0);
+        Body dst=create(id,0);
+        double fat=src.q(F)*src.inversion;
+        move(src.shell,dst.shell,F,round(fat*.9747625));
+        move(src.shell,dst.shell,W,round(fat*.1885875));
+        long solids=src.mass()-src.q(W)-src.q(F);
+        for(int i=P;i<K;i++)move(src.shell,dst.shell,i,round(fat*.015325*src.q(i)/max(1.,solids)));
+        src.whipped=src.air=src.viscosity=src.inversion=0;
+    }
+    void strain(Body src,String id,double pass){
+        require(src.mm==0&&pass>=0&&pass<=1);
+        Body dst=create(id,0);
+        for(int i=0;i<K;i++){
+            double f=switch(i){case S->pass;case R->src.shell.acid>0?1:pass;case P->1-max(src.shell.den,src.shell.acidGel)*(1-pass);default->1;};
+            move(src.shell,dst.shell,i,round(src.q(i)*f));
+        }
+        dst.emul=src.emul;src.emul=0;dst.aroma=src.aroma;src.aroma=0;
+        dst.liquid=src.liquid;src.liquid=new Emulsion16(0,0);
+    }
+    // For long extruded strands at constant boiling temperature. Uses the v2.0 sorption law.
+    void boil(Body x,Body bath,double sec,double dt){
+        require(x.mm>0&&x.mm<=10&&bath.mm==0&&x.q(S)>0&&bath.shell.t>=95&&sec>0&&sec<=10800);
+        var z=new Kitchen20.Zone(.001*(x.mass()-x.q(W)),x.q(W)*.001,0,x.mm,x.shell.t,x.core.t,x.net,x.bubbles);
+        var env=new Kitchen20.Heat(100,true,bath.q(W)*.001);
+        z.gel=x.core.gel;z.set=x.core.den;z.lock=x.lock;
+        int n=(int)ceil(sec/dt);double h=sec/n;
+        long ing=0,lost=0,cg=0;
+        for(int j=0;j<n;j++){
+            z.step(env,h);
+            long take=round(z.taken*1000),inner=round(z.centerGain*1000),out=round(z.lost*1000);
+            move(bath.shell,x.shell,W,take-ing);move(x.shell,x.core,W,inner-cg);
+            long k=move(x.shell,bath.shell,S,out-lost);move(x.core,bath.shell,S,out-lost-k);
+            ing=take;lost=out;cg=inner;
+            x.diffuse(bath.shell,x.shell,N,0,rate(h*.014));
+            x.diffuse(x.shell,x.core,N,7,rate(h*.04/(x.mm*x.mm)));
+            x.diffuse(bath.shell,x.shell,U,1,rate(h*.009));
+            x.diffuse(x.shell,x.core,U,8,rate(h*.026/(x.mm*x.mm)));
+        }
+        z.audit();x.bubbles=z.gas;x.core.t=z.core;x.shell.t=z.skin;
+        x.core.gel=x.shell.gel=z.gel;x.core.den=x.shell.den=z.set;x.lock=z.lock;
+        clock+=sec;
+    }
+    void audit(){
+        for(Body b:all.values()){b.shell.validate();b.core.validate();}
+        for(int k=0;k<K;k++){
+            long m=k==W?vapor:0;
+            for(Body b:all.values()){
+                require(b.shell.q[k]>=0&&b.core.q[k]>=0&&Double.isFinite(b.core.t+b.shell.t+b.pores()+b.aroma+b.air));
+                m+=b.q(k);
+            }
+            if(m!=input[k])throw new AssertionError("component "+k+" diff "+(m-input[k]));
+        }
+    }
+    void command(String line,double dt){
+        String[] p=line.trim().split("\\s+");
+        switch(p[0]){
+            case "hold"->{body(p[1]).hold(num(p,2),num(p,3),num(p,4),dt);clock+=num(p,2);}
+            case "bite"->body(p[1]).bite(num(p,2));
+            case "seed"->{double seed=num(p,2);require(seed>=0&&seed<=1);body(p[1]).shell.seed=seed;}
+            case "whip"->whip(body(p[1]),num(p,2));
+            case "separate"->separate(body(p[1]),p[2]);
+            case "strain"->strain(body(p[1]),p[2],num(p,3));
+            case "press"->{
+                Body b=body(p[1]);double r=num(p,2);require(r>=0&&r<=1);
+                b.bubbles.escaped+=r*(b.bubbles.small+b.bubbles.medium+b.bubbles.large);
+                b.bubbles.small*=1-r;b.bubbles.medium*=1-r;b.bubbles.large*=1-r;
+                b.clumps+=(1-b.clumps)*r;
+            }
+            case "boil"->boil(body(p[1]),body(p[2]),num(p,3),dt);
+            case "pan"->pan(num(p,1),num(p,2),num(p,3),num(p,4),num(p,5));
+            case "fry"->fry(p[1],p[2],num(p,3),num(p,4),num(p,5),dt);
+            case "dress"->dress(p[1],p[2],num(p,3));
+            case "oven"->oven(p[1],num(p,2),num(p,3),dt);
+            case "add"->add(p[1],p[2],num(p,3),num(p,4),num(p,5));
+            case "move"->{
+                Body a=body(p[1]),b=all.containsKey(p[2])?body(p[2]):create(p[2],a.mm);
+                double f=num(p,3);require(a!=b&&f>0&&f<=1);a.mixTo(b,f);
+            }
+            case "cut"->{Body b=body(p[1]);double d=num(p,2);require(d>0&&d<=b.mm);b.damage=1-(1-b.damage)*d/b.mm;b.mm=d;}
+            case "note"->{double a=num(p,3);require(a>=0&&a<=1e6);
+                body(p[1]).notes[switch(p[2]){case "lim"->0;case "cit"->1;case "hex"->2;default->throw new IllegalArgumentException();}]+=a;}
+            case "season"->{double x=num(p,2);require(x>=0);body(p[1]).aroma+=x;}
+            case "knead"->{Body b=body(p[1]);double w=num(p,3),r=num(p,4);require(w>=0&&r>=0);b.knead(num(p,2),w,r);clock+=r;}
+            case "gas"->{double ml=num(p,2);require(ml>=0);body(p[1]).gas(ml);}
+            case "heat"->heat(p[1],p[2],num(p,3),num(p,4),num(p,5),dt);
+            default->throw new IllegalArgumentException(line);
+        }
+        audit();
+    }
+    static double num(String[] p,int i){double x=Double.parseDouble(p[i]);require(Double.isFinite(x));return x;}
+    void print(String name,int op){
+        for(var ent:all.entrySet()){
+            Body b=ent.getValue();if(b.mass()==0)continue;
+            Cell a=b.shell,c=b.core;
+            StringBuilder s=new StringBuilder(name+","+op+","+ent.getKey()+","+b.mass()+","+vapor);
+            for(int k=0;k<K;k++)s.append(",").append(b.q(k));
+            for(double d:new double[]{clock,a.t,b.mm==0?a.t:c.t,a.gel,c.gel,a.den,c.den,a.soft,a.brown,a.burn,b.evaporated,b.absorbed,b.coat,b.clumps,b.aroma,b.air,b.liquid.drops,b.liquid.cream,b.pores(),b.net,b.retro,c.q[N],b.lock,b.mm,b.film,b.patch,b.toast,b.charred,b.thick(),b.solids(),panT,b.stuck,b.inversion,b.viscosity,b.released,a.ice,a.bound(),max(0,a.q[W]-a.ice-a.bound()),a.activity(),a.ionic(),a.ph(),a.acidGel,a.crystal,a.diam,a.iv,a.v,a.network,a.modulus(),b.crust,b.crustAw,b.crisp(),b.hardness(),b.toughness(),b.damage22,a.energy,a.cb,a.q[W],a.acid,b.breakStrain(),b.elastic(),b.breakWork()})s.append(",").append(round(d*100000.)/100000.);
+            System.out.println(s);
+        }
+    }
+ }
+ static final String HEADER="trial,op,id,mg,vapor_mg,water,fat,protein,starch,sugar,salt,other,time,surface,center,gel,coreGel,set,coreSet,soft,brown,burn,evap,oilIn,cover,clumps,aroma,air,drops,cream,pores,network,retro,coreSalt,locked,mm,film,patch,toast,charred,thick,solids,panT,stuck,inversion,viscosity,drip,ice,bound,mobile,aw,ionic,pH,acidGel,sucroseCrystal,diameter,IV,V,networkV,modulus,crust,crustAw,crisp,hardness,toughness,fracture,energyJ,cocoaFat,shellWater,acid,breakStrain,elastic,breakWork";
+ static final String SENSE="trial,op,parts,mg,seconds,C,saltPct,msgPct,sucrosePct,vanillaPct,citricPct,caffeinePct,aroma100,hex25,lim25,crisp,hard,thick,soft,clumps,icePct,um,modulus,scope,intensity,liking";
+ static double line(double x,double a,double b,double c){
+    return x<=.6?a+(b-a)*(x-.3)/.3:b+(c-b)*(x-.6)/.3;
+ }
+ static void taste(Engine e,String name,int op,String parts){
+    long m=0; double h=0,cap=0,n=0,ar=0,cr=0,ha=0,th=0,so=0,cl=0,ice=0,d=0,mod=0,un=0;
+    double[] marker=new double[5];
+    Set<String> seen=new HashSet<>();
+    for(String id:parts.split(",")){
+        Body b=e.body(id);require(seen.add(id)&&b.mass()>0);
+        long w=b.mass();m+=w;n+=b.q(N);ar+=b.aroma;
+        cr+=w*b.crisp();ha+=w*b.hardness();th+=w*b.thick();so+=w*b.shell.soft;cl+=w*b.clumps;
+        for(Cell c:new Cell[]{b.shell,b.core}){
+            cap+=c.cap();h+=c.cap()*c.t;ice+=c.ice;d+=c.ice*c.diam;un+=c.crystal;
+            if(c.cb>0)mod+=c.mass()*c.modulus();
+            for(int i=0;i<5;i++)marker[i]+=c.tr[i];
+        }
+    }
+    double t=h/cap,x=n*100/m,g=marker[0]*100/m,s=marker[1]*100/m,v=marker[2]*100/m;
+    double k=(1/298.15-1/(273.15+t))/8.314;
+    String scope="physical";Double intensity=null,like=null;
+    if(e.clean&&seen.size()==1&&e.all.size()==1&&un<.5){
+        if((e.mask&8)!=0&&(e.mask&~56)==0&&abs(t-5)<.05&&s<=5&&v<=.75){
+            scope="milk_100_9";intensity=18.1+10.5*s+5.11*v;
+            like=4.40+.669*s+1.42*v+.198*s*v-.102*s*s-2.05*v*v;
+        }else if((e.mask&~7)==0&&abs(t-23.7)<.05&&x>=.3&&x<=.9&&(g==0||abs(g-.3)<1e-6)){
+            scope="salt_100_100";intensity=g==0?line(x,23.5,55.8,73.8):line(x,39.1,58.2,72.3);
+            like=g==0?line(x,30.7,44.8,40.7):line(x,60.6,57.4,51.6);
+        }else if(e.mask==17&&abs(s-13.628)<.005&&t>=4.999&&t<=30.001){
+            scope="sweet_relative30";intensity=pow(10,.43*(t-30)/25);
+        }
+    }
+    StringBuilder out=new StringBuilder(name+","+op+","+parts.replace(',','+')+","+m);
+    for(double a:new double[]{e.clock,t,x,g,s,v,marker[3]*100/m,marker[4]*100/m,ar*1e5/m,exp(k*42500),exp(k*49500),cr/m,ha/m,th/m,so/m,cl/m,100*ice/m,ice>0?d/ice:0,mod/m}){
+        require(Double.isFinite(a));out.append(",").append(round(a*1e6)/1e6);
+    }
+    System.out.println(out+","+scope+","+(intensity==null?"":round(intensity*1e5)/1e5)+","+(like==null?"":round(like*1e5)/1e5));
+ }
+ static final Map<String,double[]> tasteDB=new HashMap<>();
+ static final Map<String,TreeMap<Double,Double>> panels=new HashMap<>();
+ static double[] coeff;
+ static double[] maltCurve;
+ static double maltose(double progress){
+    double x=4*clamp01(progress);int n=min(3,(int)x);
+    return maltCurve[n]+(x-n)*(maltCurve[n+1]-maltCurve[n]);
+ }
+ static void load24()throws Exception{
+    maltCurve=Files.readAllLines(Path.of("rice24.csv")).stream().skip(1).mapToDouble(l->Double.parseDouble(l.split(",")[2])).toArray();
+    // Pool the last two observations under a non-decreasing production constraint.
+    maltCurve[3]=maltCurve[4]=(maltCurve[3]+maltCurve[4])/2;
+    for(String l:Files.readAllLines(Path.of("tastants24.csv")).stream().skip(1).toList()){
+        String[] p=l.split(",");double[] v=new double[8];
+        for(int i=0;i<8;i++)if(!p[i+1].isEmpty())v[i]=Double.parseDouble(p[i+1])/100000;
+        tasteDB.put(p[0],v);
+    }
+    for(String l:Files.readAllLines(Path.of("liking24.csv")).stream().skip(1).toList()){
+        String[] p=l.split(",");
+        panels.computeIfAbsent(p[0],k->new TreeMap<>()).put(Double.valueOf(p[1]),Double.valueOf(p[2]));
+    }
+    coeff=Files.readAllLines(Path.of("coeff24.txt")).stream().mapToDouble(Double::parseDouble).toArray();
+ }
+ static final boolean DETAIL=Boolean.getBoolean("lab.detail");
+ static final String ORAL="trial,op,sec,chews,food_g,saliva_g,C,area_mm2,crisp,modulus,ice_pct,starch_used_mg,maltose_mg100,salt_pct,glutamate_mg100,imp_mg100,gmp_mg100,euc_g100,glucose_mg100,fructose_mg100,succinic_mg100,malic_mg100,citric_mg100,caffeine_mg100,sucrose_pct,lim,cit,hex,sweetPanel,likePanel";
+ static String panel(Engine e,Cell c,double temp){
+    if(!e.clean||e.all.size()!=1||e.all.values().iterator().next().mm>0||abs(temp-20)>.1)return ",";
+    boolean cocoa=e.mask==(64|256|16);
+    if(!cocoa&&(e.mask!=17||c.crystal>.5))return ",";
+    double x=100*c.tr[1]/c.mass();if(cocoa)x=100-x;
+    var m=panels.get(cocoa?"chocolate":"water");
+    var a=m.floorEntry(x);var b=m.ceilingEntry(x);
+    if(a==null||b==null)return ",";
+    double s=a.getValue();
+    if(!a.getKey().equals(b.getKey()))s+=(b.getValue()-s)*(x-a.getKey())/(b.getKey()-a.getKey());
+    double y=coeff[0]+s*(coeff[1]+s*coeff[2])+(cocoa?coeff[3]:0);
+    return s+","+round(y*1000)/1000.;
+ }
+ // A detached, proportional sample. Chemistry uses dish-scale mg to reduce rounding.
+ static void chew(Engine e,String id,int op,String[] p){
+    require(p.length==7);
+    double bite=Engine.num(p,2),hz=Engine.num(p,3),duration=Engine.num(p,4),flow=Engine.num(p,5),enzyme=Engine.num(p,6);
+    require(bite>=.1&&bite<=100&&hz>=.2&&hz<=3&&duration>=1&&duration<=120&&flow>=0&&flow<=20&&enzyme>=0&&enzyme<=5);
+    double brown=0,coreWater=0,soft=0,den=0;
+    double drySalt=0,freeSalt=0;
+    Cell c=new Cell();double heat=0,cr=0,loss=0,area=0,lim=0,cit=0,hex=0,solid=0,gel=0;
+    Set<String> seen=new HashSet<>();
+    for(String token:p[1].split(",")){
+        require(seen.add(token));Body b=e.body(token);long m=b.mass();require(m>0);
+        if(b.mm==0){
+            if(b.q(W)>0)freeSalt+=b.q(N);else drySalt+=b.q(N);
+        }
+        brown+=b.shell.brown*b.shell.mass();
+        coreWater+=b.core.q[W];soft+=b.shell.soft*m;
+        den+=b.core.den*b.core.q[P]+b.shell.den*b.shell.q[P];
+        cr+=m*b.crisp();loss+=m*b.crisp()*max(0,.15-b.breakStrain())/.025;
+        if(b.mm>0){area+=m*b.mm*b.mm;solid+=m;}
+        lim+=b.notes[0];cit+=b.notes[1];hex+=b.notes[2];
+        for(Cell a:new Cell[]{b.shell,b.core}){
+            heat+=a.cap()*a.t;gel+=a.q[S]*a.gel;
+            for(int k=0;k<K;k++)c.q[k]+=a.q[k];
+            for(int j=0;j<5;j++)c.tr[j]+=a.tr[j];
+            for(int j=0;j<8;j++)c.taste[j]+=a.taste[j];
+            c.ice+=a.ice;c.cb+=a.cb;c.iv+=a.iv;c.v+=a.v;c.network+=a.network*a.cb;c.crystal+=a.crystal;
+        }
+    }
+    long mass=c.mass();require(bite*1000<=mass+.01);
+    c.t=heat/c.cap();if(c.cb>0)c.network/=c.cb;
+    c.gel=gel/max(1,c.q[S]);double initial=c.t;
+    String preference=panel(e,c,initial);
+    double scale=bite*1000/mass;
+    double k=log(9/2.2)/30.3;
+    double tauL=coeff[4]+coeff[5]/hz,tauC=coeff[6]+coeff[7]/hz;
+    double[] reservoir={lim,cit,hex},nose=new double[3],exhaled=new double[3];
+    double[] tau={tauL,tauC,10},dose=reservoir.clone();
+    long added=0,used=0,newSugar=0;
+    double exposure=0;
+    int steps=(int)ceil(duration*10);
+    for(int tick=0;tick<=steps;tick++){
+        double t=min(duration,tick*.1),chews=t*hz,dt=t-(tick-1)*.1;
+        if(tick>0){
+            long next=round(t*flow/60*1000/scale);
+            c.add(W,next-added,37);added=next;
+            c.t+=(37-c.t)*rate(dt*.12*(1+chews/(8+chews)));
+            c.freeze(.5,dt);
+            double before=c.crystal;
+            c.chemistry(dt,.5);
+            // Fat-embedded sugar: exposed dissolution flux is additionally limited by surface access.
+            if(c.cb>0&&before>0){
+                double kr=Double.parseDouble(System.getProperty("mouth.k","0.01"));
+                c.crystal=max(c.crystal,before*exp(-kr*dt));
+            }
+            double active=clamp01((c.t-5)/25)*clamp01((65-c.t)/20);
+            exposure+=dt*active*enzyme*sqrt(hz/1.2)*min(1,flow/1.5);
+            // Approximate 2 starch residues + water -> maltose, rounded cumulative mg.
+            long target=round(gel*(maltose(exposure/25.25)-maltCurve[0])/36000*(324./342));
+            long ds=target-used,sugar=round(target*342./324),water=sugar-newSugar-ds;
+            if(c.q[W]-c.ice>=water&&c.q[S]>=ds){
+                c.q[W]-=water;c.q[S]-=ds;c.q[U]+=sugar-newSugar;
+                used=target;newSugar=sugar;
+            }
+            for(int j=0;j<3;j++){
+                double speed=1/tau[j];
+                if(j==2)speed*=exp(42500/8.314*(1/310.15-1/(273.15+c.t)));
+                double f=rate(dt*speed),out=reservoir[j]*f,vent=nose[j]*f;
+                reservoir[j]-=out;nose[j]+=out-vent;exhaled[j]+=vent;
+                require(abs(reservoir[j]+nose[j]+exhaled[j]-dose[j])<1e-6);
+            }
+        }
+        require(c.mass()==mass+added&&c.q[W]>=0&&c.q[S]>=0);
+        if(tick%5!=0&&tick!=steps)continue;
+        double fragments=rate(k*chews);
+        double access=1-solid/mass*(1-fragments);
+        double salt=freeSalt+drySalt*rate(.16*t*min(1,flow/1.5))+(c.q[N]-freeSalt-drySalt)*fragments;
+        double factor=100000.*access/c.mass();
+        double g=c.taste[0]*factor,i=c.taste[1]*factor,j=c.taste[2]*factor;
+        double euc=g/1000*(1+1.218*(i+2.3*j));
+        double broken=cr>0?cr/mass*exp(-floor(chews)*loss/cr):0;
+        StringBuilder row=new StringBuilder(id+","+op);
+        for(double v:new double[]{t,chews,bite,added*scale/1000,c.t,area/max(1,solid)*exp(-k*chews),broken,c.modulus(),100*c.ice/c.mass(),used*scale,(c.taste[5]*access+newSugar)*100000/c.mass(),salt*100/c.mass(),g,i,j,euc,c.taste[3]*factor,c.taste[4]*factor,c.taste[6]*factor,c.taste[7]*factor,c.tr[3]*factor,c.tr[4]*factor,c.tr[1]*factor/1000*(c.q[U]==0?0:c.dissolved()/c.q[U]),nose[0]*scale,nose[1]*scale,nose[2]*scale}){
+            require(Double.isFinite(v));row.append(",").append(round(v*1e6)/1e6);
+        }
+        row.append(",").append(tick==steps?preference:",");
+        if(DETAIL)for(double val:new double[]{brown/mass,c.q[F]/(double)mass,c.q[P]/(double)mass,
+            (c.q[W]-added)/(double)mass,coreWater/mass,gel/mass,soft/mass,
+            den/max(1,c.q[P]),c.tr[0]*factor/1000})row.append(",").append(val);
+        System.out.println(row);
+    }
+ }
+ static void execute(String file,double dt)throws Exception{
+    String id="trial";Engine e=new Engine();int op=0;
+    boolean sensory=file.endsWith(".taste");boolean oral=file.endsWith(".mouth");System.out.println(oral?ORAL+(DETAIL?",brown,fat,protein,water,coreWater,gelled,soft,den,addedMsg":""):sensory?SENSE:HEADER);
+    for(String raw:Files.readAllLines(Path.of(file))){
+        String s=raw.strip();if(s.isEmpty()||s.startsWith("#"))continue;
+        if(s.startsWith("@")){id=s.substring(1);require(id.matches("[a-zA-Z0-9_]+"));e=new Engine();op=0;continue;}
+        try{++op;
+            if(oral&&s.startsWith("chew "))chew(e,id,op,s.split("\\s+"));
+            else if(sensory&&s.startsWith("taste "))taste(e,id,op,s.substring(6).trim());
+            else {
+                if((oral||sensory)&&!s.startsWith("add ")&&!s.startsWith("hold "))e.clean=false;
+                e.command(s,dt);if(!sensory&&!oral)e.print(id,op);
+            }}catch(Exception x){throw new IllegalArgumentException(id+" "+s,x);}
+    }
+ }
+ static class Job{
+    Engine e=new Engine();Body bath;Body[] items;double t,s;
+    Job(int i){
+        String[] ids={"rice","pork","potato","chicken","egg","wheat"};
+        int k=i%6;
+        e.add("a",ids[k],130,k==4?0:k==5?36:6,22);
+        if(k<4){e.add("m",k<3?"oil":"water",k<2?12:300,0,k==3?95:160);bath=e.body("m");}
+        if(k==5){e.add("a","water",80,36,22);e.body("a").knead(61.54,30,1200);e.body("a").gas(250);}
+        if(k==0)e.add("m","egg",40,0,20);
+        items=new Body[]{e.body("a")};s=k==0||k==4?.85:0;t=k==3?100:k==4?20:185;
+    }
+    double tick(){int n=t>105?2:1;for(int k=0;k<n;k++)e.tick(items,bath,t,s,.05/n);return items[0].shell.t+items[0].mass()+items[0].pores();}
+ }
+ static volatile double sink;
+ static void bench(){
+    System.out.println("vessels,stride,p50_ms,p95_ms,p99_ms,max_ms");
+    for(int n:new int[]{64,256,1024})for(int stride:new int[]{1,4}){
+        Job[] jobs=new Job[n];double[] time=new double[2000];double sum=0;
+        for(int i=0;i<n;i++){jobs[i]=new Job(i);for(int j=0;j<i%300;j++)jobs[i].tick();}
+        for(int i=-1000;i<time.length;i++){
+            int a=Math.floorMod(i,stride);
+            for(int j=a;j<n;j+=stride)if(jobs[j].e.clock>=120)jobs[j]=new Job(j);
+            long t=System.nanoTime();for(int j=a;j<n;j+=stride)sum+=jobs[j].tick();
+            long ns=System.nanoTime()-t;if(i>=0)time[i]=ns/1e6;
+        }
+        for(Job j:jobs)j.e.audit();
+        sink=sum;Arrays.sort(time);
+        System.out.println(n+","+stride+","+time[999]+","+time[1899]+","+time[1979]+","+time[1999]);
+    }
+ }
+ static void benchPhases(){
+    System.out.println("mode,vessels,p50_ms,p95_ms,p99_ms,max_ms");
+    for(String name:new String[]{"freeze","crystals","gel","crust","mixed"})for(int n:new int[]{64,256,1024}){
+        Engine[] es=new Engine[n];Body[] b=new Body[n];double[] times=new double[1200];double sum=0;
+        int[] kind=new int[n];
+        for(int i=0;i<n;i++){
+            var e=es[i]=new Engine();kind[i]=switch(name){case "freeze"->0;case "crystals"->1;case "gel"->2;case "crust"->3;default->i%4;};
+            switch(kind[i]){
+                case 0->{e.add("x","milk",120,0,5);e.add("x","cream",50,0,5);e.add("x","sugar",30,0,5);e.body("x").hold(120,5,1,1);e.body("x").hold(220+i%60,-8,1,1);}
+                case 1->{e.add("x","cocoaButter",32,0,28);e.add("x","sugar",40,0,28);e.add("x","cocoa",28,0,28);}
+                case 2->{e.add("x","milk",200,0,25);e.add("x","sour",8,0,25);}
+                case 3->{e.add("x","potato",100,8,98);e.body("x").crust=.9;e.body("x").crustWater=.02;}
+            }
+            b[i]=e.body("x");
+        }
+        for(int j=-600;j<times.length;j++){
+            long start=System.nanoTime();
+            for(int i=0;i<n;i++){
+                Body z=b[i];
+                switch(kind[i]){
+                  case 0->z.hold(.05,-18,0,.05);
+                  case 1->z.hold(.05,27,1,.05);
+                  case 2->z.hold(.05,25,0,.05);
+                  case 3->z.step(es[i],null,22,0,.05);
+                }
+                sum+=z.shell.t+z.hardness()+z.crisp();
+            }
+            long ns=System.nanoTime()-start;if(j>=0)times[j]=ns/1e6;
+        }
+        for(Engine e:es)e.audit();
+        sink=sum;Arrays.sort(times);
+        System.out.println(name+","+n+","+times[599]+","+times[1139]+","+times[1187]+","+times[1199]);
+    }
+ }
+ public static void main(String[] args)throws Exception{
+    load24();
+    Mechanics19.table=Mechanics19.read("wheat19.csv");
+    for(String line:Files.readAllLines(Path.of("materials24.csv")).subList(1,Files.readAllLines(Path.of("materials24.csv")).size())){
+        String[] p=line.split(",");double[] v=new double[13];
+        for(int i=0;i<13;i++)v[i]=Engine.num(p,i<9?i+1:i+2);
+        require(abs(Arrays.stream(v,0,7).sum()-100)<1e-5&&Arrays.stream(v).min().getAsDouble()>=0);
+        library.put(p[0],v);
+    }
+    if(args.length>0&&args[0].equals("phasebench"))benchPhases();
+    else if(args.length>0&&args[0].equals("bench"))bench();
+    else {double dt=args.length>1?Double.parseDouble(args[1]):.25;require(dt>=.01&&dt<=1);execute(args.length>0?args[0]:"trials.ops",dt);}
+ }
+}

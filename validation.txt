@@ -1,0 +1,5 @@
+carrot 1236 rows 1233 ratings 12 products
+mean vs ridge MAE [0.2914 0.0952]
+mozzarella 1284 rows 1284 ratings 8 products
+mean vs ridge MAE [0.3601 0.5705]
+chews to swallow 22.791666666666664

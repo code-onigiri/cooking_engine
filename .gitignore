@@ -1,0 +1,7 @@
+.cache/
+__pycache__/
+.venv/
+*.xls
+*.rda
+results.csv
+compare25.html

@@ -1,0 +1,325 @@
+@rice0
+add main rice 100 3 37
+chew main 6.2 1.2 25.25 1.5 1
+@rice1
+add main rice 100 3 37
+chew main 6.2 1.2 25.25 1.5 0
+@rice2
+add main rice 100 3 37
+chew main 6.2 0.66 25.25 1.5 1
+@rice3
+add main rice 100 3 37
+chew main 6.2 1.33 25.25 1.5 1
+@rice4
+add main rice 100 3 37
+chew main 6.2 1.2 25.25 5.4 1
+@rice5
+add main rice 100 3 37
+chew main 6.2 1.2 25.25 1.5 0.5
+@loafF
+add main loaf 2.8 10 20
+add spread jam 4 0 20
+note spread lim 1
+note spread cit 1
+chew main,spread 6.8 1.33 25 1.5 1
+@loafS
+add main loaf 2.8 10 20
+add spread jam 4 0 20
+note spread lim 1
+note spread cit 1
+chew main,spread 6.8 0.66 25 1.5 1
+@spongeF
+add main sponge 4.1 10 20
+add spread jam 4 0 20
+note spread lim 1
+note spread cit 1
+chew main,spread 8.1 1.33 25 1.5 1
+@spongeS
+add main sponge 4.1 10 20
+add spread jam 4 0 20
+note spread lim 1
+note spread cit 1
+chew main,spread 8.1 0.66 25 1.5 1
+@water3
+add main water 97 0 20
+add main sugar 3 0 20
+hold main 300 20 1
+chew main 6.2 1.2 5 1.5 1
+@water6
+add main water 94 0 20
+add main sugar 6 0 20
+hold main 300 20 1
+chew main 6.2 1.2 5 1.5 1
+@water12
+add main water 88 0 20
+add main sugar 12 0 20
+hold main 300 20 1
+chew main 6.2 1.2 5 1.5 1
+@water24
+add main water 76 0 20
+add main sugar 24 0 20
+hold main 300 20 1
+chew main 6.2 1.2 5 1.5 1
+@water36
+add main water 64 0 20
+add main sugar 36 0 20
+hold main 300 20 1
+chew main 6.2 1.2 5 1.5 1
+@choc35
+add main cocoa 5 0 46
+add main cocoaButter 30 0 46
+add main sugar 65 0 46
+hold main 180 46 0.8
+hold main 300 27 1
+hold main 180 31 1
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@choc42
+add main cocoa 12 0 46
+add main cocoaButter 30 0 46
+add main sugar 58 0 46
+hold main 180 46 0.8
+hold main 300 27 1
+hold main 180 31 1
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@choc50
+add main cocoa 20 0 46
+add main cocoaButter 30 0 46
+add main sugar 50 0 46
+hold main 180 46 0.8
+hold main 300 27 1
+hold main 180 31 1
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@choc57
+add main cocoa 27 0 46
+add main cocoaButter 30 0 46
+add main sugar 43 0 46
+hold main 180 46 0.8
+hold main 300 27 1
+hold main 180 31 1
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@choc65
+add main cocoa 35 0 46
+add main cocoaButter 30 0 46
+add main sugar 35 0 46
+hold main 180 46 0.8
+hold main 300 27 1
+hold main 180 31 1
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@direct
+add main cocoaButter 32 0 46
+add main cocoa 28 0 46
+add main sugar 40 0 46
+hold main 180 46 0.8
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@tempered
+add main cocoaButter 32 0 46
+add main cocoa 28 0 46
+add main sugar 40 0 46
+hold main 180 46 0.8
+hold main 300 27 1
+hold main 180 31 1
+hold main 1800 20 0
+chew main 6.2 1.2 30 1.5 1
+@crisp
+add main potato 100 8 20
+add bath oil 550 0 175
+heat main bath 150 175 0.1
+heat main - 90 22 0
+heat main bath 90 185 0.1
+heat main - 75 22 0
+chew main 6.2 1.2 10 1.5 1
+@soggy
+add main potato 100 8 20
+add bath oil 550 0 175
+heat main bath 150 175 0.1
+heat main - 90 22 0
+heat main bath 90 185 0.1
+heat main - 300 22 0
+chew main 6.2 1.2 10 1.5 1
+@rice8_0
+add base oil 12 0 165
+add base egg 50 0 20
+add base soy 6 0 20
+# no extra water
+add main rice 180 3 50
+heat main base 60 205 0.8
+heat main,base - 480 25 0
+note main hex 100
+chew main,base 6.2 1.2 25.25 1.5 1
+@cutlet
+add main pork 120 12 10
+add powder flour 10 0 20
+dress powder main 1
+add binder egg 20 0 20
+dress binder main 1
+add crust crumb 25 0 20
+dress crust main 1
+add base oil 600 0 170
+heat main base 240 175 0.05
+heat main - 120 22 0
+heat main - 480 25 0
+note main hex 100
+chew main 6.2 1.2 25.25 1.5 1
+@bread30
+add main wheat 100 35 20
+add main water 62 35 20
+knead main 62 30 1200
+gas main 360
+oven main 1200 190
+heat main - 300 20 0
+heat main - 480 25 0
+note main hex 100
+chew main 6.2 1.2 25.25 1.5 1
+@pizza
+add dough wheat 150 18 20
+add dough water 90 18 20
+knead dough 60 30 1200
+gas dough 380
+move dough main 0.7
+cut main 3
+press main 0.9
+press dough 0.12
+add topping tomato 60 0 20
+dress topping main 1
+oven main,dough 80 439
+heat main,dough - 480 25 0
+note main hex 100
+chew main,dough 6.2 1.2 25.25 1.5 1
+@steak12
+add main beef 150 24 10
+cut main 12
+heat main - 120 205 0.15
+heat main - 60 23 0
+heat main - 480 25 0
+note main hex 100
+chew main 6.2 1.2 25.25 1.5 1
+@risotto
+add stock water 500 0 98
+add stock white 20 0 20
+add stock salt 5 0 20
+add veg onion 70 4 15
+season veg 100
+heat veg stock 400 100 0.3
+strain stock broth 0.12
+add main grain 100 2 20
+heat main broth 1100 100 0.35
+add broth cheese 30 0 20
+heat main broth 45 100 0.7
+heat main,broth - 480 25 0
+note main hex 100
+chew main,broth 6.2 1.2 25.25 1.5 1
+@custard
+add main milk 130 0 15
+add main egg 50 0 20
+add main sugar 15 0 20
+heat main - 240 86 0
+heat main - 480 25 0
+note main hex 100
+chew main 6.2 1.2 25.25 1.5 1
+@fresh
+add main milk 120 0 5
+add main cream 50 0 5
+add main sugar 30 0 5
+hold main 240 5 0.5
+hold main 1800 -5.5 1
+hold main 3600 -18 0
+chew main 6.2 1.2 30 1.5 1
+@soft
+add main milk 120 0 5
+add main cream 50 0 5
+add main sugar 30 0 5
+hold main 240 5 0.5
+hold main 1800 -5.5 1
+hold main 3600 -18 0
+hold main 1200 -7 0
+chew main 6.2 1.2 30 1.5 1
+@refreeze
+add main milk 120 0 5
+add main cream 50 0 5
+add main sugar 30 0 5
+hold main 240 5 0.5
+hold main 1800 -5.5 1
+hold main 3600 -18 0
+hold main 1200 -7 0
+hold main 2400 -18 0
+chew main 6.2 1.2 30 1.5 1
+@plain0
+add base water 350 0 90
+add main chicken 100 8 20
+heat main base 60 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@plain1
+add base water 350 0 90
+add main chicken 100 8 20
+heat main base 900 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@kelp0
+add base water 350 0 90
+add main chicken 100 8 20
+add extra kelp 5 5 20
+heat main,extra base 60 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@kelp1
+add base water 350 0 90
+add main chicken 100 8 20
+add extra kelp 5 5 20
+heat main,extra base 900 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@mush0
+add base water 350 0 90
+add main chicken 100 8 20
+add extra shiitake 5 5 20
+heat main,extra base 60 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@mush1
+add base water 350 0 90
+add main chicken 100 8 20
+add extra shiitake 5 5 20
+heat main,extra base 900 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@tom0
+add base water 350 0 90
+add main chicken 100 8 20
+add extra tomato 50 5 20
+heat main,extra base 60 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@tom1
+add base water 350 0 90
+add main chicken 100 8 20
+add extra tomato 50 5 20
+heat main,extra base 900 98 .3
+hold base 900 40 .5
+chew base 10 1.2 6 1.5 1
+@cold
+add main water 100 0 5
+add main citric .3 0 5
+note main lim 100
+note main hex 100
+chew main 6.2 1.2 12 1.5 1
+@hot
+add main water 100 0 55
+add main citric .3 0 55
+note main lim 100
+note main hex 100
+chew main 6.2 1.2 12 1.5 1
+@riceSalt0
+add main rice 100 3 37
+add main salt .6 3 37
+chew main 6.2 1.2 30 1.5 1
+@riceSalt1
+add main rice 100 3 37
+add brine salt .6 0 37
+chew main,brine 6.2 1.2 30 1.5 1
