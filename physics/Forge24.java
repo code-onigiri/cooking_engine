@@ -347,6 +347,8 @@ public class Forge24 {
         if(!e.panMode)a.t+=(temp-a.t)*rate(dt*heat*g/max(.1,a.cap()));
         evaporate(e);
         if(mm>0){
+            if(thermal instanceof Material32 layers&&layers.face!=null)
+                layers.contact(this,bath.shell,dt,stir);
             if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
             else exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
             if(!(thermal instanceof Material32)){
@@ -677,6 +679,17 @@ public class Forge24 {
             Cell a=b.shell;
             if(a.mass()==0)continue;
             double area=footprint*weight(b)/total;
+            if(b.thermal instanceof Material32 grid&&grid.face!=null){
+                boolean down=grid.face.equals("down");
+                double share=down?1-.5*stir:.5*stir;
+                Cell cut=grid.cells[0];
+                double cap=cut.cap();
+                double input=(initial-cut.t)*cap*rate(h*area*share*1250*(.55+.65*stir)/cap);
+                cut.heat(input);qsum+=input;grid.cutJ+=input;grid.energy+=input;
+                grid.vent(this,area*(1-share),h,stir);
+                grid.project(b);
+                area*=1-share;
+            }
             double conductance=area*1250*(.55+.65*stir);
             double cap=a.cap();
             double q=(initial-a.t)*cap*rate(h*conductance/cap);
@@ -749,6 +762,11 @@ public class Forge24 {
                 for(Body b:all.values())if(b.thermal!=null)
                     b.thermal.advance(b,seconds,num(p,2),num(p,3),num(p,4));
                 clock+=seconds;
+            }
+            case "split33"->{
+                Body b=body(p[1]);
+                require(b.thermal instanceof Material32);
+                ((Material32)b.thermal).split(b,p[2]);
             }
             case "couple31","cells32"->{
                 Body b=body(p[1]);

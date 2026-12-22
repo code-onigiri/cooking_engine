@@ -71,6 +71,11 @@ def parse(text):
                         raise ValueError('鍋の層数は2〜64の整数です')
                     trial.layers = int(extra[0])
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
+            case ['cut', key, *opts] if trial.cells and len(opts)<=1:
+                face = opts[0] if opts else 'up'
+                if face not in ('up','down') or key not in FOODS or not thickness(key):
+                    raise ValueError('cut の対象は固形食材、向きは up / down です')
+                trial.append(('cut',key,face,0))
             case ['fire', sec, watts, stir] if trial and trial.pan:
                 trial.append(('fire', number(sec, .01, 3600), number(watts, 0, 10000),
                               number(stir, 0, 1)))
@@ -124,6 +129,7 @@ def compile_trials(trials, pieces=False):
         if trial.pan:
             yield 'setup29 '+' '.join(map(str, trial.pan))
         count = 0
+        available = {}
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
                 mm = thickness(a) if structured else 0
@@ -134,6 +140,8 @@ def compile_trials(trials, pieces=False):
                     mm = diameter or 1
                 target = f'p{j}' if mm else 'main'
                 count += bool(mm)
+                if mm and trial.cells:
+                    available.setdefault(a, []).append(target)
                 if count > 32:
                     raise ValueError('固形食材は1試行32回までです')
                 yield f'add {target} {a} {b} {mm} {c}'
@@ -144,6 +152,12 @@ def compile_trials(trials, pieces=False):
                     yield f'{mode} {target} {trial.layers}'
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
+            elif op == 'cut':
+                targets=available.pop(a, [])
+                if not targets:
+                    raise ValueError(f'{a} に未切断の食材がありません')
+                for target in targets:
+                    yield f'split33 {target} {b}'
             elif op == 'env':
                 yield f'env30 {a} {b} {c} {trial.grid[3]}'
             elif op == 'fire':
@@ -177,6 +191,11 @@ def split_output(raw):
                                          trace=[])
         elif line.startswith('#input,'):
             snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#cut,'):
+            _,face,*raw=line.split(',')
+            part=snapshots[-1]['parts'][-1]
+            part['cut']=dict(zip(('at_s','mid_C','drip_mg','vapor_mg','pan_J'),map(float,raw),strict=True),
+                             face=face,face_C=part['core_C'])
         elif line.startswith('#cell,'):
             raw=line.split(',')[1:]
             cell=dict(mg=dict(zip(COMPONENTS,map(int,raw[:7]),strict=True)))
@@ -312,7 +331,7 @@ def audit_phase(phase):
         ts,tc=p['shell_C'],p['core_C']
         if 'thermal' in p:
             profile=p['thermal']['temperatures']
-            if ts!=profile[-1] or tc!=profile[0]:
+            if ts!=profile[-1] or p.get('cut',{}).get('face_C',tc)!=profile[0]:
                 raise RuntimeError('表面または中心温度と多層データが一致しません')
             tc=math.fsum(profile[:-1])/(len(profile)-1)
         if 'cells' in p:
@@ -413,7 +432,11 @@ def run(text, pieces=False, compact=False):
                         if 'thermal' in part:
                             th=part['thermal']
                             th['direct_pan_J']=th.pop('energy_J')
-                            if op=='add':
+                            if 'cut' in part:
+                                part['core_C']=part['cut']['mid_C']
+                                th['diameter_mm']=part['mm']
+                                th['face_t90_s']=th.pop('t90_s')
+                            if op in ('add','cut'):
                                 th['trace']=[]
                     audit_phase(phase)
                 if r['mass_mg'] + phase['vapor_mg'] != total:
@@ -494,8 +517,13 @@ if __name__ == '__main__':
                     print(' ', '+'.join(part['inputs']) or '肉汁',
                           f"{part['mass_mg']/1000:.3f}g 表面{part['shell_C']:.1f}℃ "
                           f"中心{part['core_C']:.1f}℃ 被覆{part['coat']:.1%}")
+                    if 'cut' in part:
+                        cut=part['cut']
+                        print(f"    切り口 {cut['face_C']:.2f}℃　半片中央 {cut['mid_C']:.2f}℃　流出 {cut['drip_mg']:.0f}mg")
                     if 'thermal' in part:
                         th=part['thermal']
+                        if 'cut' in part:
+                            continue
                         print(f"    {th['layers']:.0f}層 拡散率 {th['alpha_mm2_s']:.4f} mm²/s",
                               f"中心90℃ {th['t90_s']/60:.2f}分" if th['t90_s']>=0 else '中心90℃未到達')
                 if 'bite' in item:

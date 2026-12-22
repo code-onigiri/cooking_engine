@@ -25,7 +25,7 @@ class Lab(BaseHTTPRequestHandler):
             return self.reply(200, (root/'lab28.html').read_text(), 'text/html')
         if self.path == '/data':
             foods = {k: v.get('name', k) for k, v in FOODS.items()}
-            return self.reply(200, json.dumps([foods, (root/'trials28.txt').read_text(), (root/'trials29.txt').read_text(), (root/'trials30.txt').read_text(), (root/'trials31.txt').read_text(), (root/'trials32.txt').read_text()]),
+            return self.reply(200, json.dumps([foods, (root/'trials28.txt').read_text(), (root/'trials29.txt').read_text(), (root/'trials30.txt').read_text(), (root/'trials31.txt').read_text(), (root/'trials32.txt').read_text(), (root/'trials33.txt').read_text()]),
                               'application/json')
         self.reply(404, 'Not found')
 
@@ -41,7 +41,7 @@ class Lab(BaseHTTPRequestHandler):
             trials = parse(text)
             if len(trials) > 8 or sum(len(t) for t in trials) > 64 or sum(
                     a*(10 if op=="fire" or b > 105 else 1) for t in trials for op,a,b,c in t
-                    if op != 'add') > 40000:
+                    if op not in ('add','cut')) > 40000:
                 raise ValueError('比較は8条件、計64操作までです。長時間の実験はCLIを使ってください')
             for trial in trials:
                 if trial.grid:

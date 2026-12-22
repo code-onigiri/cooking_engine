@@ -2,6 +2,94 @@
  * Body.core is only a projection for legacy consumers (including chew).
  */
 class Material32 extends PanLayers31 {
+    // A symmetric slab split along its mid-plane. Cells still contain the
+    // combined inventory of both identical halves, ordered cut face -> skin.
+    String face;
+    double cutTime, cutJ, vaporCarry;
+    double[] dripCarry;
+    long dripMg, vaporMg;
+    final double[] saltCarry=new double[2];
+    double[][] liquidCarry;
+    void split(Forge24.Body b,String orientation){
+        Forge24.require(face==null&&(orientation.equals("up")||orientation.equals("down")));
+        face=orientation;dripCarry=new double[n];liquidCarry=new double[n][2];
+        cutTime=elapsed;
+        b.mm*=.5;
+        hit=-1;
+        trace.clear();
+    }
+    double midTemperature(){
+        double x=0;
+        for(int i=0;i<n;i++){
+            double centre=x+.5*volume[i];
+            if(centre>=.5){
+                double left=x-.5*volume[i-1];
+                return cells[i-1].t+(cells[i].t-cells[i-1].t)*(.5-left)/(centre-left);
+            }
+            x+=volume[i];
+        }
+        throw new IllegalStateException("empty profile");
+    }
+    // Evaporation and juice are distinct destinations. Preserve at least one
+    // mg in the cell so the conduction matrix remains defined.
+    void vent(Forge24.Engine e,double exposedArea,double dt,double stir){
+        Forge24.Cell a=cells[0];
+        if(a.q[0]==0||a.t<=20)return;
+        double drive=max(0,Forge24.Engine.pressure(a.t)*a.activity()-.5*Forge24.Engine.pressure(20));
+        vaporCarry+=exposedArea*drive*5500*(.6+.4*stir)*dt;
+        long request=max((long)vaporCarry,(long)((a.t-100)*a.cap()/2.26));
+        vaporCarry-=floor(vaporCarry);
+        long m=min(min(a.q[0],a.mass()-1),min(request,(long)((a.t-20)*a.cap()/2.26)));
+        if(m<=0)return;
+        a.heat(-2.26*m);
+        e.vaporJ+=m*(2.26+Forge24.cp[0]*a.t);
+        a.q[0]-=m;e.vapor+=m;vaporMg+=m;
+    }
+    void contact(Forge24.Body b,Forge24.Cell bath,double dt,double stir){
+        Forge24.Cell a=cells[0];
+        if(bath.q[0]>0){
+            double g=.001*b.mass()*b.active();
+            Forge24.exchange(a,bath,g*.50*Forge24.clamp01(bath.q[0]/(.5*b.mass()+1))*(1+stir),dt);
+            if(a.q[0]>0){
+                double r=Forge24.rate(dt*(.005+.018*stir)*b.active());
+                for(int j=0;j<2;j++){
+                    int k=j==0?5:4;
+                    double amount=(bath.q[k]*(double)a.q[0]-a.q[k]*(double)bath.q[0])/(a.q[0]+bath.q[0]);
+                    saltCarry[j]+=amount*r*(j==0?1:.72);
+                    long mg=(long)saltCarry[j];saltCarry[j]-=mg;
+                    if(mg>0)Forge24.move(bath,a,k,mg);
+                    if(mg<0)Forge24.move(a,bath,k,-mg);
+                }
+                a.diffuseTaste(bath,r);
+            }
+        }
+        // Drain the same physical depth regardless of mesh spacing.
+        // The 1 mm active depth and 0.023/s rate are scenario parameters.
+        double remaining=min(.7,.001/radius);
+        for(int i=0;i<n-1&&remaining>0;i++){
+            double fraction=min(1,remaining/volume[i]);
+            drain(i,fraction,b,bath,dt);
+            remaining-=volume[i];
+        }
+    }
+    void drain(int i,double fraction,Forge24.Body b,Forge24.Cell bath,double dt){
+        Forge24.Cell a=cells[i];
+        double muscle=Forge24.clamp01((a.q[2]/(double)a.mass()-.10)*12)*Forge24.clamp01(1-4.*a.q[3]/a.mass());
+        double free=max(0,a.q[0]-a.bound());
+        dripCarry[i]+=free*muscle*a.den*Forge24.rate(.023*dt*fraction);
+        long water=min((long)free,(long)dripCarry[i]);
+        dripCarry[i]-=floor(dripCarry[i]);
+        if(water>0){
+            for(int j=0;j<2;j++){
+                int k=j==0?5:4;
+                liquidCarry[i][j]+=(j==0?a.q[k]:a.dissolved())*water/a.q[0];
+                long mg=(long)liquidCarry[i][j];liquidCarry[i][j]-=mg;
+                dripMg+=Forge24.move(a,bath,k,mg);
+            }
+            long moved=Forge24.move(a,bath,0,water);
+            dripMg+=moved;b.released+=moved;
+        }
+    }
     final Forge24.Cell[] cells;
     final double[][] carry;
     final double[] capacity;
@@ -110,6 +198,7 @@ class Material32 extends PanLayers31 {
     }
     @Override void output(){
         super.output();
+        if(face!=null)System.out.println("#cut,"+face+","+cutTime+","+midTemperature()+","+dripMg+","+vaporMg+","+cutJ);
         for(Forge24.Cell c:cells){
             c.validate();
             StringBuilder line=new StringBuilder("#cell");

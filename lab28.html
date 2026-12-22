@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>鍋の中 ｜ Cooking Engine 3.2</title>
+<title>鍋の中 ｜ Cooking Engine 3.3</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f3eb;color:#183f39;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 header{background:#163e37;color:white;padding:18px max(5vw,16px);display:flex;align-items:center;justify-content:space-between}
@@ -16,13 +16,13 @@ progress{accent-color:#bf582d;width:56px;height:10px}#status{margin-bottom:12px}
 summary{cursor:pointer}label{font-weight:600;display:block;margin-top:12px}
 @media(max-width:820px){main{display:block}header small{font-size:10px}textarea{height:165px}}
 </style>
-<header><h1>鍋の中</h1><small>COOKING ENGINE　/　3.2</small></header>
+<header><h1>鍋の中</h1><small>COOKING ENGINE　/　3.3</small></header>
 <main><aside><section>
 <h2>実験を組み立てる</h2>
-<label for="preset">比較例</label><select id="preset"><option>炒飯の投入順と攪拌</option><option>スープ・ソテー・炒り卵</option><option>空の鍋から</option><option>鍋と火力の比較</option><option>多層加熱と温度差</option><option>多層鍋と収支の検証</option><option>層ごとの塩分と組織</option></select>
+<label for="preset">比較例</label><select id="preset"><option>炒飯の投入順と攪拌</option><option>スープ・ソテー・炒り卵</option><option>空の鍋から</option><option>鍋と火力の比較</option><option>多層加熱と温度差</option><option>多層鍋と収支の検証</option><option>層ごとの塩分と組織</option><option>肉の切り口と余熱</option></select>
 <label for="search">食材を検索</label><input id="search" placeholder="にんじん、rice など"><select id="food" aria-label="食材"></select>
 <div class="row"><input id="grams" aria-label="投入量" type="number" value="50" min="0.01" step="any"> g <button id="add">＋ 投入</button></div>
-<label for="script">工程</label><small>grid 形状 直径または厚さmm 層数<br>env 秒 媒体℃ 熱伝達率<br>pan 材質 初期℃ kg 直径cm [層数 cells]<br>fire 秒 実効W 攪拌率<br>従来の heat は 秒 設定℃ 攪拌率。<br>--- の行で鍋を分けます。</small>
+<label for="script">工程</label><small>grid 形状 直径または厚さmm 層数<br>env 秒 媒体℃ 熱伝達率<br>pan 材質 初期℃ kg 直径cm [層数 cells]<br>cut 食材ID up または down<br>fire 秒 実効W 攪拌率<br>従来の heat は 秒 設定℃ 攪拌率。<br>--- の行で鍋を分けます。</small>
 <textarea id="script" rows="14" spellcheck="false"></textarea>
 <button id="heat">＋ 加熱</button> <button id="new">＋ 別の鍋</button>
 <button id="run" disabled>調理して比較</button></section>
@@ -73,8 +73,8 @@ function thermalPlot(part){
  <g font-size="12" fill="#47655d">${(top===100?[0,25,50,75,90,100]:[0,50,100,top]).map(v=>`<text x="5" y="${y(v)+4}">${v}°</text><path d="M40 ${y(v)}H532" stroke="${v===90?'#987335':'#d7e1db'}" stroke-dasharray="${v===90?'4 3':'none'}"/>`).join('')}
  ${line(1,'#b74420')}${line(2,'#15568a')}
  <text x="42" y="165">${fmt(t[0][0]/60)} 分</text><text x="532" y="165" text-anchor="end">${fmt(t.at(-1)[0]/60)} 分</text></g></svg>
- <p><strong>表面 ${fmt(part.shell_C)}℃</strong>　<b style="color:#15568a">中心 ${fmt(part.core_C)}℃</b>　90℃到達 ${p.t90_s<0?'なし':fmt(p.t90_s/60,2)+'分'}</p>
- <div style="display:flex;align-items:center;gap:2px"><small>中心　</small>${profile}<small>　外側</small></div>
+ <p><strong>表面 ${fmt(part.shell_C)}℃</strong>　<b style="color:#15568a">${part.cut?'切り口':'中心'} ${fmt(part.cut?part.cut.face_C:part.core_C)}℃</b>　90℃到達 ${(p.face_t90_s??p.t90_s)<0?'なし':fmt((p.face_t90_s??p.t90_s)/60,2)+'分'}</p>
+ <div style="display:flex;align-items:center;gap:2px"><small>${part.cut?'切り口':'中心'}　</small>${profile}<small>　外側</small></div>
  <small>熱拡散率 ${fmt(p.alpha_mm2_s,4)} mm²/s　密度 ${fmt(p.density,0)} kg/m³</small>`;
 }
 function auditPanel(x){
@@ -102,15 +102,15 @@ function profile32(p,metric){
   return `<rect x="${44+i*inner}" y="${125-h}" width="${Math.max(1,w-1)}" height="${h}" fill="${color}"><title>層${i+1}　${fmt(v,digits)}${unit}</title></rect>`;
  }).join('');
  return `<div style="border-top:1px solid #dde4da;padding:10px 0"><b>${p.inputs[0]} · ${p.mm} mm　塩分 ${p.salt_mg} mg</b>
- <p>中心 ${fmt(vals[0],digits)}${unit}　→　外側 ${fmt(vals.at(-1),digits)}${unit}</p>
+ <p>${p.cut?'切り口':'中心'} ${fmt(vals[0],digits)}${unit}　→　外側 ${fmt(vals.at(-1),digits)}${unit}</p>
  <svg viewBox="0 0 480 150" style="width:100%;display:block;background:#f7f8f4" role="img" aria-label="中心から表面までの分布"><g font-size="12" fill="#345448">
  ${[0,.5,1].map(f=>`<text x="6" y="${129-f*108}">${fmt(f*top,1)}</text><path d="M44 ${125-f*108}H464" stroke="#cedad3"/>`).join('')}
- ${bars}<text x="44" y="143">中心</text><text x="464" y="143" text-anchor="end">表面</text></g></svg>
+ ${bars}<text x="44" y="143">${p.cut?'切り口':'中心'}</text><text x="464" y="143" text-anchor="end">表面</text></g></svg>
  <details><summary>各層の数値</summary><div style="overflow:auto"><table><tr><th>層</th><th>℃</th><th>質量 mg</th><th>水 mg</th><th>塩 mg</th><th>変性 %</th><th>糊化 %</th></tr>
  ${cells.map((x,i)=>`<tr><td>${i+1}</td><td>${fmt(x.C)}</td><td>${mass(x)}</td><td>${x.mg.water}</td><td>${x.mg.salt}</td><td>${x.mg.protein?fmt(x.den*100):'—'}</td><td>${x.mg.starch?fmt(x.gel*100):'—'}</td></tr>`).join('')}</table></div></details></div>`;
 }
 function render(trial){
- let metric='salt';
+ let metric=trial.some(x=>x.action[0]==='cut')?'temperature':'salt';
  const box=document.createElement('article'),end=trial.at(-1),b=end.bite.at(-41);
  function draw(idx){
  const x=trial[idx],s=x.state;
@@ -120,6 +120,9 @@ function render(trial){
  <p>${x.candidates.map(c=>c.name+'　'+c.reasons.join('・')).join('<br>')||'材料名で表示中'}</p>
  <select aria-label="工程を選択">${trial.map((r,i)=>'<option '+(i===idx?'selected':'')+'>'+(i+1)+'　'+r.action.join(' ')+'</option>').join('')}</select>
  ${x.parts.some(p=>p.cells)?'<label>層ごとの分布<select class="metric"><option value="salt">塩分（質量%）</option><option value="water">水分（質量%）</option><option value="fat">脂質（質量%）</option><option value="sugar">糖（質量%）</option><option value="temperature">温度</option><option value="den">タンパク質変性率</option><option value="gel">糊化率</option></select></label><div class="profiles"></div>':''}
+ ${x.parts.filter(p=>p.cut).map(p=>`<section style="margin-top:12px;background:#fdf1de"><b>${p.inputs[0]}　切り口を${p.cut.face==='down'?'下':'上'}にして2枚　各${p.mm} mm</b>
+ <p>切り口 ${fmt(p.cut.face_C)}℃　半片の中央 ${fmt(p.cut.mid_C)}℃　元の表面 ${fmt(p.shell_C)}℃</p>
+ <small>断面からの累積流出 ${fmt(p.cut.drip_mg/1000,3)} g　断面からの蒸発 ${fmt(p.cut.vapor_mg/1000,3)} g</small></section>`).join('')}
  ${auditPanel(x)}
  ${chart(x)}
  ${x.pan&&x.pan.layers?'<details><summary>食材ごとの温度分布</summary>'+x.parts.filter(p=>p.thermal).map(thermalPlot).join('<hr>')+'</details>':''}
@@ -150,5 +153,5 @@ async function run(){
  }catch(e){$('status').textContent=e.message}finally{$('run').disabled=false}
 }
 $('run').onclick=run;
-fetch('/data').then(r=>r.json()).then(([f,t,power,grid,coupled,cells])=>{foods=f;search();let a=t.split('---');examples=[a.slice(0,3).join('---'),a.slice(3).join('---'),'',power,grid,coupled,cells];$('preset').selectedIndex=6;$('preset').onchange();run()})
+fetch('/data').then(r=>r.json()).then(([f,t,power,grid,coupled,cells,cut])=>{foods=f;search();let a=t.split('---');examples=[a.slice(0,3).join('---'),a.slice(3).join('---'),'',power,grid,coupled,cells,cut];$('preset').selectedIndex=7;$('preset').onchange();run()})
 </script></html>
