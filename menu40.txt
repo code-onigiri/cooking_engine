@@ -1,0 +1,39 @@
+# 料理名 | 判定 | 初期鍋温度 | 材料と工程（+区切り）
+卵チャーハン|fry|185|oil 12+egg 50+fire 18 1200 0.8+rice 180+leek 10+salt 1+fire 100 3750 0.9
+チキンライス|fry|185|oil 14+chicken 60+onion 30+fire 135 1300 0.7+rice 150+ketchup 25+fire 105 3100 0.85
+卵雑炊|wet|95|water 280 90+rice 100+soy 8+fire 120 650 0.2+egg 45+fire 75 600 0.3
+親子丼風|set|105|water 65 85+soy 15+onion 25+chicken 70+fire 210 700 0.15+egg 50+fire 60 520 0.15+rice 150 65
+バターピラフ|gel|160|grain 100+butter 15+onion 15+fire 60 1900 0.6+water 220 80+salt 1+fire 600 490 0.1
+ミルクリゾット|gel|110|grain 80+water 170 85+fire 480 380 0.2+milk 80+cheese 20+fire 120 500 0.35
+トマト粥|wet|100|rice 100+water 200 80+tomato 100+salt 1+fire 300 550 0.2
+椎茸の炊き込みご飯|gel|100|grain 90+shiitake 5+soy 12+water 220 85+fire 600 390 0.1
+牛ステーキ|meat|190|beef 150 8+oil 8+salt 1+fire 105 1350 0.1+cut beef down+fire 30 850 0.1
+ポークソテー|meat|185|pork 140 8+oil 6+jp17063 0.5+fire 140 1250 0.15
+鶏の照り焼き|meat|175|chicken 150 8+oil 7+fire 130 1200 0.25+soy 15+sugar 8+fire 30 600 0.2
+白身魚のバター焼き|meat|155|fish 130 10+butter 14+salt 1+fire 125 950 0.2
+豚のしょうゆ煮|extract|95|pork 140+water 480 90+soy 22+sugar 10+fire 1500 450 0.1
+鶏スープ|extract|95|chicken 100+water 440 90+leek 25+salt 3+fire 900 500 0.1
+肉じゃが|soft|95|beef 80+potato 170+onion 60+water 300 90+soy 20+sugar 12+fire 1000 600 0.1
+大根の含め煮|salt|90|jp06134 120+water 300 90+soy 18+fire 600 440 0+fire 300 0 0
+にんじんグラッセ|soft|110|jp06214 130+water 130 85+butter 12+sugar 10+fire 480 480 0.2
+じゃがいものソテー|soft|175|potato 140+oil 15+salt 1+fire 210 950 0.6
+オニオンスープ|soft|160|onion 100+butter 12+fire 90 1000 0.6+water 320 90+salt 2+fire 380 470 0.1
+湯豆腐|warm|90|tofu 180+water 360 85+kelp 3+fire 480 430 0
+麻婆豆腐風|gel|140|mince 65+oil 10+fire 90 950 0.7+tofu 160+water 100 85+soy 20+starch 6+fire 200 700 0.45
+ニラ玉|set|160|oil 9+chive 40+egg 100+salt 1+fire 85 950 0.55
+スクランブルエッグ|set|135|egg 100+milk 15+butter 8+fire 90 750 0.7
+トマトと卵の炒め物|set|170|oil 10+egg 100+fire 40 1000 0.65+tomato 120+fire 75 850 0.5
+かきたま汁|set|95|water 300 90+soy 9+starch 4+fire 60 500 0.4+egg 45+fire 50 550 0.7
+昆布だし|glu|60|kelp 2 60+water 100 60+fire 900 128 0+serve broth
+干し椎茸だし|gmp|65|shiitake 8+water 300 65+fire 900 180 0+serve broth
+ポテトのミルク煮|soft|95|potato 140+milk 230+butter 10+fire 720 520 0.1
+ホワイトソース|gel|120|butter 18+flour 18+fire 30 450 0.7+milk 200+fire 210 580 0.8
+カスタードクリーム|gel|90|milk 200+yolk 35+sugar 35+starch 12+vanilla 0.3+fire 240 520 0.7
+ミルクプリン風|set|95|milk 150+egg 65+sugar 22+fire 240 450 0
+ホットチョコレート|warm|80|milk 220+cocoa 12+sugar 15+fire 180 470 0.7
+ミルク粥|wet|90|milk 250+rice 90+sugar 15+fire 200 580 0.1
+ホイップクリーム|foam|10|cream 120 10+whip 240
+マヨネーズ|emulsion|20|yolk 20+water 12+sour 5+oil 45+fire 40 0 1+oil 55+fire 80 0 1
+フレンチドレッシング|emulsion|20|oil 55+water 28+sour 8+salt 1+jp17063 0.3+fire 50 0 1
+チャパティ風薄焼きパン|dough|175|flour 100+water 65+salt 1+knead 28 600+fire 160 1000 0.1
+ねぎ入り薄焼き餅|dough|165|flour 95+water 54+oil 8+salt 1+knead 22 300+leek 20+fire 165 1050 0.2

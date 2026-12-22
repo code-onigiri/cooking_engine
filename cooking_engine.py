@@ -52,7 +52,7 @@ def series(text):
     for (name,op),group in groupby(raw,lambda r:(r['trial'],r['op'])):
         yield name,op,[{k:float(v) for k,v in r.items() if k!='trial' and v} for r in group]
 
-def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1.):
+def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1., liquid_share=None, available_water=0.):
     """Simulate a bite. Non-calibrated knobs are explicit scenario parameters."""
     if not (half_life>0 and partition>=0 and 0<=residue<=1 and yield_mg>=0):
         raise ValueError('invalid scenario')
@@ -73,6 +73,8 @@ def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1.):
         # Retrievable juice is a subset of the existing food water.
         juice=bound*(1-math.exp(-max(0,n-1)/6))
         wet=(r['saliva_g']+juice)/first['food_g']
+        if liquid_share is not None:
+            wet+=available_water
         area=r['area_mm2']
         # Fraction of original structure still offering resistance.
         resistance=(area/initial if initial else 0)*(1-r['soft'])*math.exp(-wet)
@@ -90,6 +92,8 @@ def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1.):
             ('scripted',initial<=0), ('first_chew',n<1),
             ('size',area>2.2), ('moisture',wet<.08), ('crust',r['crisp']>=.15)
         ) if fail]
+        if liquid_share==1:
+            blocked=['sip'] if t<1 else []
         ready=not blocked
         # Liquids, frozen foods and chocolate keep scripted ending.
         end=ready or r is rows[-1]

@@ -238,6 +238,7 @@ public class Forge24 {
     }
     Cell shell=new Cell(),core=new Cell();
     double hotSeconds,frySeconds;
+    double simmer40;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
     double[] residual=new double[22];
     Bubble18 bubbles=new Bubble18();
@@ -425,6 +426,7 @@ public class Forge24 {
         a.freeze(stir,dt);a.chemistry(dt,stir);a.react(dt);
         if(!(thermal instanceof Material32)){b.freeze(0,dt);b.chemistry(dt,0);b.react(dt);}
         texture(dt,temp);
+        if(e.meal40&&in&&l.q[W]>0&&l.t>=85&&l.t<=105&&a.t>=60)simmer40+=dt;
         if(a.t>=60)hotSeconds+=dt;
         if(a.t>=60&&e.panMode&&e.panT>=145)frySeconds+=dt;
         if(q(S)>0){
@@ -675,6 +677,7 @@ public class Forge24 {
     double balance(){
         return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
     }
+    boolean meal40;
     boolean covered37;
     double load36;
     double startT,area29,energyIn,lossJ,foodJ,surfaceHot;
@@ -800,6 +803,7 @@ public class Forge24 {
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
             }
+            case "meal40"->meal40=true;
             case "cover37"->covered37=true;
             case "press36"->{
                 load36=num(p,1);require(load36>=0&&load36<=100);
@@ -969,6 +973,8 @@ public class Forge24 {
     require(GAIN>=0&&GAIN<=2);
     List<Layer> layers=new ArrayList<>();
     double drySalt=0,freeSalt=0;
+    double[] mobile=new double[3];
+    double availableWater=0;
     Cell c=new Cell();double heat=0,cr=0,loss=0,area=0,lim=0,cit=0,hex=0,solid=0,gel=0;
     Set<String> seen=new HashSet<>();
     boolean whole=KITCHEN&&p[1].equals("*");
@@ -996,6 +1002,7 @@ public class Forge24 {
                 line.append(",").append(v);
             System.out.println(line);
             if(e.area29>0)System.out.println("#umami37,"+(a.taste[0]+b.core.taste[0])+","+(a.taste[1]+b.core.taste[1])+","+(a.taste[2]+b.core.taste[2]));
+            if(e.meal40)System.out.println("#matrix40,"+b.air+","+b.inversion+","+b.viscosity+","+b.liquid.drops+","+b.liquid.cream+","+b.net+","+b.crisp()+","+b.shell.crystal+","+b.simmer40);
             if(b.thermal!=null)b.thermal.output();
             if(e.area29>0){
                 StringBuilder quantities=new StringBuilder("#matter");
@@ -1010,8 +1017,26 @@ public class Forge24 {
             for(int j=3;j<7;j++)summary[j+4]+=b.notes[j];
             pieces=max(pieces,b.hotSeconds);
         }
+        // A pan's continuous phase can set into curds or a starch gel.
+        // Provisional structure fraction, excluded from immediately mobile taste.
+        double setShare=0;
+        if(e.meal40&&b.mm==0){
+            double dairy=b.shell.dairy;
+            double curds=(b.q(P)-dairy)*b.shell.den+dairy*b.shell.acidGel;
+            setShare=clamp01((curds+b.q(S)*b.shell.gel)*8./m);
+            // A dilute dispersion is sampled as a liquid.
+            if(setShare<.35)setShare=0;
+            if(setShare>0){
+                double piece=m*setShare;
+                double size=9*(1+b.net);
+                area+=piece*size;solid+=piece;
+                layers.add(new Layer(piece,size,0,1));
+            }
+            availableWater+=b.q(W)*(1-setShare);
+            for(int j=0;j<3;j++)mobile[j]+=b.shell.taste[j]*(1-setShare);
+        }
         if(b.mm==0){
-            if(b.q(W)>0)freeSalt+=b.q(N);else drySalt+=b.q(N);
+            if(b.q(W)>0)freeSalt+=b.q(N)*(1-setShare);else drySalt+=b.q(N)*(1-setShare);
         }
         brown+=b.shell.brown*b.shell.mass();
         coreWater+=b.core.q[W];soft+=b.shell.soft*m;
@@ -1036,7 +1061,12 @@ public class Forge24 {
     if(KITCHEN)bite=min(bite,mass/1000.);require(bite*1000<=mass+.01);
     c.t=heat/c.cap();if(c.cb>0)c.network/=c.cb;
     c.gel=gel/max(1,c.q[S]);double initial=c.t;
-    String preference=panel(e,c,initial);
+    // Detached serving: remove sensible heat only. Never cool the pan itself.
+    if(e.meal40&&duration>1){
+        c.t=min(50,initial);
+        System.out.println("#serve40,"+initial+","+c.t+","+(initial-c.t)*c.cap()+","+availableWater/mass);
+    }
+    String preference=panel(e,c,c.t);
     double scale=bite*1000/mass;
     double k=log(9/2.2)/30.3;
     double tauL=coeff[4]+coeff[5]/hz,tauC=coeff[6]+coeff[7]/hz;
@@ -1094,6 +1124,13 @@ public class Forge24 {
         double salt=freeSalt+drySalt*rate(.16*t*min(1,flow/1.5))+(c.q[N]-freeSalt-drySalt)*fragments;
         double factor=100000.*access/c.mass();
         double g=c.taste[0]*factor,i=c.taste[1]*factor,j=c.taste[2]*factor;
+        if(e.meal40){
+            double per100=100000./c.mass();
+            g=(mobile[0]+(c.taste[0]-mobile[0])*fragments)*per100;
+            i=(mobile[1]+(c.taste[1]-mobile[1])*fragments)*per100;
+            j=(mobile[2]+(c.taste[2]-mobile[2])*fragments)*per100;
+            if(duration>1)System.out.println("#oral40,"+t+","+added*scale+","+used*scale+","+newSugar*scale+","+solid/mass);
+        }
         double euc=g/1000*(1+1.218*(i+2.3*j));
         double broken=cr>0?cr/mass*exp(-floor(chews)*loss/cr):0;
         StringBuilder row=new StringBuilder(id+","+op);

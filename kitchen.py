@@ -45,6 +45,8 @@ class Trial(list):
     water36 = False
     flow37 = False
     covered37 = False
+    meal40 = False
+    broth = False
     grid = None
     pan = None
 
@@ -56,7 +58,13 @@ def parse(text):
         if not parts:
             continue
         trial = trials[-1]
+        if trial.broth and parts!=['---']:
+            raise ValueError('serve broth は最後に指定してください')
         match parts:
+            case ['serve','broth'] if trial.meal40 and trial:
+                if not any(op=='add' and key!='kelp' and not thickness(key) for op,key,_,_ in trial):
+                    raise ValueError('液相がありません')
+                trial.broth=True
             case ['---'] if trial:
                 trials.append(Trial())
             case ['grid', shape, diameter, layers, *opt] if not trial and not trial.pan and not trial.grid:
@@ -68,6 +76,9 @@ def parse(text):
             case ['env', sec, temp, h] if trial and trial.grid:
                 trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
             case ['pan', metal, temp, kg, cm, *extra] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+                if extra[1:] in (['cells','meal'],['cells','meal','lid']):
+                    trial.meal40=True
+                    extra[2]='flow'
                 if extra[1:]==['cells','flow','lid']:
                     trial.covered37=True
                     extra.pop()
@@ -96,6 +107,22 @@ def parse(text):
                 if face not in ('up','down') or key not in FOODS or not thickness(key):
                     raise ValueError('cut の対象は固形食材、向きは up / down です')
                 trial.append(('cut',key,face,0))
+            case ['knead',work,rest] if trial.meal40 and trial:
+                if any(op!='knead' and not (op=='add' and key in ('flour','water','salt','oil'))
+                       for op,key,_,_ in trial):
+                    raise ValueError('こねる工程は小麦粉・水・塩・油の混合時のみです')
+                weights=Counter()
+                for op,key,g,_ in trial:
+                    if op=='add':
+                        weights[key]+=int(g*1000+.5)
+                h=100*weights['water']/max(1,weights['flour'])
+                if not weights['flour'] or not 32<=h<=70:
+                    raise ValueError('加水率は32〜70%です')
+                trial.append(('knead',number(work,0,300),number(rest,0,7200),h))
+            case ['whip',sec] if trial.meal40 and trial:
+                if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
+                    raise ValueError('whip は10℃の生クリーム単独に対応します')
+                trial.append(('whip',number(sec,1,3599),0,0))
             case ['press', load] if trial.water36 and trial:
                 trial.append(('press',number(load,0,100),0,0))
             case ['fire', sec, watts, stir] if trial and trial.pan:
@@ -150,6 +177,8 @@ def compile_trials(trials, pieces=False):
             yield 'vessel28'
         if trial.pan:
             yield 'setup29 '+' '.join(map(str, trial.pan))
+        if trial.meal40:
+            yield 'meal40'
         if trial.covered37:
             yield 'cover37'
         count = 0
@@ -182,6 +211,10 @@ def compile_trials(trials, pieces=False):
                     yield f'{mode} {target} {trial.layers}'+(f' {a}' if trial.flow37 else '')
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
+            elif op == 'knead':
+                yield f'knead main {c} {a} {b}'
+            elif op == 'whip':
+                yield f'whip main {a}'
             elif op == 'press':
                 yield f'press36 {a}'
             elif op == 'cut':
@@ -200,8 +233,11 @@ def compile_trials(trials, pieces=False):
                 yield f'heat main - {a} {b} {c}'
             else:
                 yield f'hold main {a} {b} {c}'
-            duration = 45 if j == len(trial)-1 else 1
+            duration = (120 if trial.meal40 else 45) if j == len(trial)-1 else 1
             target = '*' if structured else 'main'
+            if trial.broth and j==len(trial)-1:
+                yield 'chew * 6.2 1.2 1 1.5 1'
+                target='main'
             yield f'chew {target} 6.2 1.2 {duration} 1.5 1'
 
 
@@ -223,6 +259,16 @@ def split_output(raw):
                                          trace=[])
         elif line.startswith('#input,'):
             snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#matrix40,'):
+            snapshots[-1]['parts'][-1]['matrix']=dict(zip(
+                'air inversion viscosity drops_mg cream_mg network crisp crystals_mg simmer_s'.split(),
+                map(float,line.split(',')[1:]),strict=True))
+        elif line.startswith('#serve40,'):
+            snapshots[-1]['serving_heat']=dict(zip(
+                'initial_C mouth_C loss_J available_water'.split(),
+                map(float,line.split(',')[1:]),strict=True))
+        elif line.startswith('#oral40,'):
+            snapshots[-1].setdefault('_oral',[]).append(list(map(float,line.split(',')[1:])))
         elif line.startswith('#flow37,'):
             snapshots[-1]['parts'][-1]['flow37']=dict(zip(
                 'salt_in salt_out sugar_in sugar_out glu_in glu_out gelatin'.split(),
@@ -361,6 +407,8 @@ def compact_pan(trial):
     out.water36 = trial.water36
     out.flow37 = trial.flow37
     out.covered37 = trial.covered37
+    out.meal40 = trial.meal40
+    out.broth = trial.broth
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
@@ -501,6 +549,10 @@ def run(text, pieces=False, compact=False):
                     fried = part['fry_s'] - previous.get(token+'f', 0)
                     previous[token+'f'] = part['fry_s']
                     previous[token] = part['hot_s']
+                    if trial.meal40 and keys and ROLES.get(keys[0],keys[0]) in ('rice','grain'):
+                        now=part['matrix']['simmer_s']
+                        exposure['rice_simmer']=max(exposure['rice_simmer'],now-previous.get(token+'s',0))
+                        previous[token+'s']=now
                     for key in keys:
                         role = ROLES.get(key, key)
                         exposure[role+'_fry'] = max(exposure[role+'_fry'], fried)
@@ -559,12 +611,13 @@ def run(text, pieces=False, compact=False):
                 if hot > 0 and (m['rice'] or m['grain']):
                     if (op == 'fire' or b >= 145) and c >= .3 and r['fat'] > .018 and r['water'] < .75:
                         h['fry'] += frying
-                        if m['grain'] and not m['water'] and m['oil']:
+                        if m['grain'] and not m['water'] and (m['oil'] or (trial.meal40 and m['butter'])):
                             h['toast'] += frying
-                    if 85 <= b <= 120 and m['water']:
-                        h['boil'] += hot
+                    boiled=exposure['rice_simmer'] if trial.meal40 else hot if 85<=b<=120 else 0
+                    if boiled>0 and m['water']:
+                        h['boil'] += boiled
                         if h['toast'] >= 15:
-                            h['pilaf'] += hot
+                            h['pilaf'] += boiled
                             h['fry'] = 0  # reset the earlier sauté once rice starts simmering
                     if b <= 120 and c < .3:
                         h['gentle'] += hot
@@ -572,9 +625,18 @@ def run(text, pieces=False, compact=False):
             result = dict(trial=i+1, step=j+1, action=action, title=title,
                           candidates=options, state=r, **phase)
             if j == len(trial)-1:
-                result['bite'] = list(engine.release(rows))
+                if trial.meal40:
+                    from meal40 import finish
+                    if trial.broth:
+                        label,_,rows=next(groups)
+                        if label!=name:
+                            raise RuntimeError('serving mismatch')
+                    finish(result,rows,engine,trial.broth)
+                else:
+                    result['bite'] = list(engine.release(rows))
                 if pieces:
-                    result['aroma'] = list(aroma_scenarios(phase['parts'], result['bite']))
+                    served=[p for p in phase['parts'] if not trial.broth or p['token']=='main']
+                    result['aroma'] = list(aroma_scenarios(served, result['bite']))
             yield result
 
 
