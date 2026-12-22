@@ -39,11 +39,11 @@ def receptors(r):
     out['suppression_possible']=int(mm['sweet']>0 and any(mm[k]>0 for k in ('salty','sour','bitter')))
     return out
 
-def physics(path, fracture=0.5):
+def physics(path, fracture=0.5, *, kitchen=False):
     if not 0 <= fracture <= 2:
         raise ValueError('fracture must be between 0 and 2')
     p=subprocess.run(['sh','forge24.sh',str(Path(path).resolve())],
-        cwd=ROOT/'physics',env=dict(os.environ,LAB_DETAIL='true',LAB_FRACTURE=str(fracture)),
+        cwd=ROOT/'physics',env=dict(os.environ,LAB_DETAIL='true',LAB_KITCHEN=str(int(kitchen)),LAB_FRACTURE=str(fracture)),
         stdout=subprocess.PIPE,text=True,check=True)
     return p.stdout
 

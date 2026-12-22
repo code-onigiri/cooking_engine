@@ -175,7 +175,7 @@ public class Forge24 {
     a.heat(-q);b.heat(q);
  }
  static final class Body {
-    final double[] notes=new double[3];
+    final double[] notes=new double[7]; // last four are relative spice markers
     // A thin representative crust within the shell. Relative strength and fracture proxies.
     double crust,crustAw=1,crustWater=1,damage22,previousLoss;
     void texture(double dt,double env){
@@ -223,10 +223,12 @@ public class Forge24 {
                 double foam=clamp01(24.*a.q[P]/mass())*clamp01((.95-a.ice/a.q[W])/.42);
                 air+=(foam-air)*rate(h*.009*stir);
             }
+            for(int j=3;j<notes.length;j++)notes[j]*=exp(-h*.0015*clamp01((a.t-30)/70));
             if(a.t>0&&a.ice==0)air*=exp(-h*.003);
         }
     }
     Cell shell=new Cell(),core=new Cell();
+    double hotSeconds;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
     double[] residual=new double[22];
     Bubble18 bubbles=new Bubble18();
@@ -242,7 +244,7 @@ public class Forge24 {
         b.damage22+=(damage22-b.damage22)*ratio;b.previousLoss+=previousLoss*f;previousLoss*=1-f;
         b.damage+=(damage-b.damage)*ratio;b.coat+=(coat-b.coat)*ratio;b.clumps+=(clumps-b.clumps)*ratio;
         b.emul+=emul*f; emul*=1-f;
-        for(int j=0;j<3;j++){b.notes[j]+=notes[j]*f;notes[j]*=1-f;}
+        for(int j=0;j<notes.length;j++){b.notes[j]+=notes[j]*f;notes[j]*=1-f;}
         b.aroma+=aroma*f;aroma*=1-f;
         b.air+=air*f;air*=1-f;
         b.coverWater+=coverWater*f;coverWater*=1-f;b.film+=film*f;film*=1-f;b.absorbed+=absorbed*f;absorbed*=1-f;
@@ -317,7 +319,7 @@ public class Forge24 {
                 double x=(aroma*bath.mass()-bath.aroma*mass())/(mass()+bath.mass())*flow;
                 aroma-=x;bath.aroma+=x;
                 a.diffuseTaste(l,r);b.diffuseTaste(a,r*.35);
-                for(int j=0;j<3;j++){
+                for(int j=0;j<notes.length;j++){
                     double d=(notes[j]*bath.mass()-bath.notes[j]*mass())/(mass()+bath.mass())*flow;
                     notes[j]-=d;bath.notes[j]+=d;
                 }
@@ -384,12 +386,13 @@ public class Forge24 {
         a.freeze(stir,dt);b.freeze(0,dt);
         a.chemistry(dt,stir);b.chemistry(dt,0);
         a.react(dt);b.react(dt);texture(dt,temp);
+        if(a.t>=60)hotSeconds+=dt;
         if(q(S)>0){
             double t=mm>0?b.t:a.t;
             retro+=(1-retro)*rate(dt*.00003*clamp01((30-t)/25)*max(a.gel,b.gel));
             retro*=exp(-dt*.05*clamp01((t-55)/20));
         }
-        for(int j=0;j<3;j++)notes[j]*=exp(-dt*.0015*clamp01((a.t-30)/70));
+        for(int j=0;j<notes.length;j++)notes[j]*=exp(-dt*.0015*clamp01((a.t-30)/70));
         aroma*=exp(-dt*.0015*clamp01((a.t-30)/70));
     }
  }
@@ -415,6 +418,11 @@ public class Forge24 {
         double fraction=mg/(double)(b.mass()+mg);
         b.clumps+=(v[7]*.85-b.clumps)*fraction;
         b.emul+=mg*v[8];
+        int spice=switch(key){
+            case "jp17063"->3;case "jp17062"->4;case "jp17067"->5;
+            case "jp17077","jp06238"->6;default->-1;
+        };
+        if(spice>=0)b.notes[spice]+=mg/1000.;
         double cumulative=0;
         for(int i=0;i<K;i++){
             cumulative+=v[i];long x=i==K-1?left:round(mg*cumulative/100)-(mg-left);
@@ -430,6 +438,10 @@ public class Forge24 {
                 if(i==F)c.cb+=amount*v[10];
                 if(i==R)c.acid+=amount*v[11];
                 if(i==U)c.crystal+=amount*v[12];
+                if(v.length>13){
+                    if(i==U)c.tr[1]+=amount*v[13];
+                    if(i==R)c.tr[3]+=amount*v[14];
+                }
             }
         }
     }
@@ -734,6 +746,7 @@ public class Forge24 {
     return s+","+round(y*1000)/1000.;
  }
  // A detached, proportional sample. Chemistry uses dish-scale mg to reduce rounding.
+ static final boolean KITCHEN="1".equals(System.getenv("LAB_KITCHEN"));
  static void chew(Engine e,String id,int op,String[] p){
     require(p.length==7);
     double bite=Engine.num(p,2),hz=Engine.num(p,3),duration=Engine.num(p,4),flow=Engine.num(p,5),enzyme=Engine.num(p,6);
@@ -763,7 +776,7 @@ public class Forge24 {
             c.ice+=a.ice;c.cb+=a.cb;c.iv+=a.iv;c.v+=a.v;c.network+=a.network*a.cb;c.crystal+=a.crystal;
         }
     }
-    long mass=c.mass();require(bite*1000<=mass+.01);
+    long mass=c.mass();if(KITCHEN)bite=min(bite,mass/1000.);require(bite*1000<=mass+.01);
     c.t=heat/c.cap();if(c.cb>0)c.network/=c.cb;
     c.gel=gel/max(1,c.q[S]);double initial=c.t;
     String preference=panel(e,c,initial);
@@ -834,12 +847,18 @@ public class Forge24 {
         if(DETAIL)for(double val:new double[]{brown/mass,c.q[F]/(double)mass,c.q[P]/(double)mass,
             (c.q[W]-added)/(double)mass,coreWater/mass,gel/mass,soft/mass,
             den/max(1,c.q[P]),c.tr[0]*factor/1000})row.append(",").append(val);
+        if(KITCHEN){
+            Body b=e.body(p[1]);
+            Cell a=b.shell;
+            for(double x:new double[]{mass,a.acid,a.acidGel,b.clumps,a.gel,a.t,a.den,
+                    b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.hotSeconds})row.append(",").append(x);
+        }
         System.out.println(row);
     }
  }
  static void execute(String file,double dt)throws Exception{
     String id="trial";Engine e=new Engine();int op=0;
-    boolean sensory=file.endsWith(".taste");boolean oral=file.endsWith(".mouth");System.out.println(oral?ORAL+(DETAIL?",brown,fat,protein,water,coreWater,gelled,soft,den,addedMsg":""):sensory?SENSE:HEADER);
+    boolean sensory=file.endsWith(".taste");boolean oral=file.endsWith(".mouth");System.out.println(oral?ORAL+(DETAIL?",brown,fat,protein,water,coreWater,gelled,soft,den,addedMsg":"")+(KITCHEN?",mass_mg,lactic_mg,acidGel,clumps,gel,temp,denatured,pepper,clove,cinnamon,basil,hot_s":""):sensory?SENSE:HEADER);
     for(String raw:Files.readAllLines(Path.of(file))){
         String s=raw.strip();if(s.isEmpty()||s.startsWith("#"))continue;
         if(s.startsWith("@")){id=s.substring(1);require(id.matches("[a-zA-Z0-9_]+"));e=new Engine();op=0;continue;}
@@ -919,11 +938,21 @@ public class Forge24 {
  public static void main(String[] args)throws Exception{
     load24();
     Mechanics19.table=Mechanics19.read("wheat19.csv");
-    for(String line:Files.readAllLines(Path.of("materials24.csv")).subList(1,Files.readAllLines(Path.of("materials24.csv")).size())){
-        String[] p=line.split(",");double[] v=new double[13];
-        for(int i=0;i<13;i++)v[i]=Engine.num(p,i<9?i+1:i+2);
-        require(abs(Arrays.stream(v,0,7).sum()-100)<1e-5&&Arrays.stream(v).min().getAsDouble()>=0);
-        library.put(p[0],v);
+    for(String file:new String[]{"materials24.csv","mext27.csv"}){
+        List<String> lines=Files.readAllLines(Path.of(file));
+        boolean jp=file.equals("mext27.csv");
+        for(String line:lines.subList(1,lines.size())){
+            String[] p=line.split(",");
+            double[] v=new double[jp?15:13];
+            for(int i=0;i<v.length;i++)v[i]=Engine.num(p,i<9?i+1:i+2);
+            require(abs(Arrays.stream(v,0,7).sum()-100)<1e-5&&Arrays.stream(v).min().getAsDouble()>=0);
+            require(library.putIfAbsent(p[0],v)==null);
+            if(jp){
+                double[] taste=new double[8];
+                for(int j=3;j<8;j++)taste[j]=Engine.num(p,j+14);
+                tasteDB.put(p[0],taste);
+            }
+        }
     }
     if(args.length>0&&args[0].equals("phasebench"))benchPhases();
     else if(args.length>0&&args[0].equals("bench"))bench();
