@@ -47,6 +47,7 @@ class Trial(list):
     covered37 = False
     meal40 = False
     source = None
+    zones = None
     features = '111'
     broth = False
     grid = None
@@ -104,7 +105,11 @@ def parse(text):
                         raise ValueError('鍋の層数は2〜64の整数です')
                     trial.layers = int(extra[0])
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
-            case ['source', kind, lift, *opts] if trial.meal40 and not trial and trial.source is None:
+            case ['zones', mm, centre, mid] if trial.meal40 and not trial and trial.zones is None:
+                trial.zones=(number(mm,.2,20),number(centre,0,1),number(mid,0,1))
+                if sum(trial.zones[1:])>1 or trial.features[0]=='0':
+                    raise ValueError('鍋の入熱比または蒸気設定が不正です')
+            case ['source', kind, lift, *opts] if trial.meal40 and not trial and trial.source is None and trial.zones is None:
                 factors={'net':1.,'gas':.352,'ih':.776,'wood':.13}
                 if kind not in factors or (kind=='ih' and trial.pan[0]!='iron'):
                     raise ValueError('熱源または鍋の材質を確認してください')
@@ -194,6 +199,8 @@ def compile_trials(trials, pieces=False):
             yield 'meal40'
             factor,lift=trial.source or (1.,0.)
             yield f'model403 {factor} {lift} ' + ' '.join(trial.features)
+            if trial.zones:
+                yield 'rings404 '+' '.join(map(str,trial.zones))
         if trial.covered37:
             yield 'cover37'
         count = 0
@@ -270,6 +277,9 @@ def split_output(raw):
                                                           temperatures=values[10:], trace=[])
         elif line.startswith('#profile,'):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
+        elif line.startswith('#rings404,'):
+            snapshots[-1]['zones']=dict(zip('centre_C mid_C rim_C peak_C trapped_mg escaped_mg'.split(),
+                map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#source403,'):
             snapshots[-1]['source403']=dict(zip(
                 'gross_J rejected_J plume_mg peak_mg turn_events'.split(),
@@ -433,6 +443,7 @@ def compact_pan(trial):
     out.flow37 = trial.flow37
     out.covered37 = trial.covered37
     out.meal40 = trial.meal40
+    out.zones=trial.zones
     out.source,out.features=trial.source,trial.features
     out.broth = trial.broth
     seen = {}
@@ -606,6 +617,12 @@ def run(text, pieces=False, compact=False):
                     audit_phase(phase)
                     if trial.meal40:
                         src=phase['source403']
+                        if trial.zones:
+                            z=phase['zones']
+                            mean=(z['centre_C']+3*z['mid_C']+5*z['rim_C'])/9
+                            total_vapor=z['trapped_mg']+z['escaped_mg']+src['plume_mg']
+                            if abs(mean-phase['pan']['temp_C'])>1e-6 or abs(total_vapor-phase['vapor_mg'])>1e-6 or min(z['trapped_mg'],z['escaped_mg'])<-.000001:
+                                raise ValueError('鍋温度または気相の収支が一致しません')
                         if abs(src['gross_J']-src['rejected_J']-phase['pan']['input_J'])>.001 or not 0<=src['plume_mg']<=phase['vapor_mg']:
                             raise ValueError('熱源・蒸気の収支が一致しません')
                     if trial.flow37:

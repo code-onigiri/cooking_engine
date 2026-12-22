@@ -688,6 +688,54 @@ public class Forge24 {
     double balance(){
         return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
     }
+/** Equal radial widths. Absolute temperatures, lumped heat capacity per annulus. */
+static class Rings404 {
+    static final double[] w={1./9,3./9,5./9};
+    final double[] t=new double[3],flux=new double[3],load=new double[3];
+    final double g,cap,loss,mid,centre;
+    double peak,back;
+    Rings404(boolean iron,double area,double capacity,double temp,double mm,double c,double m){
+        require(mm>=.2&&mm<=20&&c>=0&&m>=0&&c+m<=1);
+        cap=capacity;loss=80*area;centre=c;mid=m;
+        g=2*PI*(iron?80.2:237)*mm*.001;
+        Arrays.fill(t,temp);
+    }
+    double mean(){return t[0]*w[0]+t[1]*w[1]+t[2]*w[2];}
+    void advance(double watts,double h){
+        // Explicit interface exchange with substeps for thin/light capacity combinations.
+        int n=max(1,(int)ceil(h*(12*g+loss)/cap*2));
+        double step=h/n;
+        for(int j=0;j<n;j++){
+            double a=g*(t[0]-t[1]),b=2*g*(t[1]-t[2]);
+            t[0]+=step*((watts*centre-a)/w[0]-loss*(t[0]-20))/cap;
+            t[1]+=step*((watts*mid+a-b)/w[1]-loss*(t[1]-20))/cap;
+            t[2]+=step*((watts*(1-centre-mid)+b)/w[2]-loss*(t[2]-20))/cap;
+        }
+        Arrays.fill(flux,0);
+    }
+    double contact(double coverage,double stir){
+        double remain=coverage,weighted=0;
+        for(int i=0;i<3;i++){
+            double share=min(w[i],max(0,remain));
+            remain-=share;
+            load[i]=stir*w[i]+(1-stir)*share/coverage;
+            weighted+=load[i]*t[i];
+        }
+        return weighted;
+    }
+    void transfer(double k,double temp){
+        for(int i=0;i<3;i++)flux[i]+=load[i]*k*(t[i]-temp);
+    }
+    void finish(double target){
+        for(int i=0;i<3;i++)t[i]-=flux[i]/(cap*w[i]);
+        require(abs(mean()-target)*cap<.0001);
+        peak=max(peak,max(t[0],max(t[1],t[2])));
+    }
+}
+
+    Rings404 rings;
+    boolean iron404;
+    double trapped,escaped;
     boolean meal40;
     // Independent switches for the paired alpha2/3 experiments.
     boolean plume,retain,renew;
@@ -702,6 +750,7 @@ public class Forge24 {
         double mobility=retain?1-a.bound()/a.q[W]:1;
         // Excess vapour in a 2 cm mixing layer; subset of exported water.
         double back=plume?cloudMg/(area29*.02*598000):0;
+        if(rings!=null)back=max(back,rings.back);
         return mobility*max(0,pressure(a.t)*a.activity()-.5*pressure(20)-back);
     }
     double hz402, fraction402, rise402;
@@ -721,7 +770,7 @@ public class Forge24 {
         boolean iron=metal.equals("iron");
         require(iron||metal.equals("aluminum"));
         pan(kg,iron?6.55*4184/55.845:6.16*4184/26.9815386,preheat,0,0);
-        startT=panT;area29=PI*pow(diameter/200,2);
+        iron404=iron;startT=panT;area29=PI*pow(diameter/200,2);
     }
     static double pressure(double t){
         double k=min(373,max(256,t+273.15));
@@ -743,6 +792,7 @@ public class Forge24 {
         double union=loose>0?-expm1(-lambda)/lambda:1;
         // Normalize against the old already capped area, avoiding double shading.
         double packed=min(1,union*total*.001/footprint);
+        if(rings!=null)rings.back=clamp01(trapped/(area29*max(1e-9,.0015*lambda)*598000))*min(1,lambda);
         double flight=fraction402*min(1,hz402*sqrt(8*rise402*.001/9.80665));
         elapsed402+=h;base402+=h*footprint;
         long priorVapor=vapor;
@@ -751,10 +801,14 @@ public class Forge24 {
         rejectedJ+=(watts-delivered)*h;
         watts=delivered;
         double loss=4*(panT-20)*area29/.05;
+        if(rings!=null){
+            rings.advance(watts,h);
+            loss=watts-(rings.mean()-panT)*panCap/h;
+        }
         energyIn+=watts*h;lossJ+=loss*h;
         panT+=(watts-loss)*h/panCap;
         require(panT<=550);
-        double initial=panT,qsum=0;
+        double initial=rings==null?panT:rings.contact(footprint/area29,stir),qsum=0;
         for(Body b:groups){
             Cell a=b.shell;
             if(a.mass()==0)continue;
@@ -775,6 +829,7 @@ public class Forge24 {
                 Cell cut=grid.cells[0];
                 double cap=cut.cap();
                 double input=(initial-cut.t)*cap*rate(h*area*share*1250*(.55+.65*stir)/cap);
+                if(rings!=null)rings.transfer(cap*rate(h*area*share*1250*(.55+.65*stir)/cap),cut.t);
                 cut.heat(input);qsum+=input;grid.cutJ+=input;grid.energy+=input;
                 if(!covered37||cut.t>100)grid.vent(this,exposed*(1-share),h,stir);
                 grid.project(b);
@@ -783,6 +838,7 @@ public class Forge24 {
             double conductance=area*1250*(.55+.65*stir);
             double cap=a.cap();
             double q=(initial-a.t)*cap*rate(h*conductance/cap);
+            if(rings!=null)rings.transfer(cap*rate(h*conductance/cap),a.t);
             a.heat(q);qsum+=q;
             if(b.thermal!=null)b.thermal.energy+=q;
             b.evaporate(this);
@@ -796,6 +852,7 @@ public class Forge24 {
             }
         }
         foodJ+=qsum;panT-=qsum/panCap;
+        if(rings!=null)rings.finish(panT);
         panMode=true;
         Body bath=groups[0];
         bath.step(this,null,panT,stir,h);
@@ -808,7 +865,20 @@ public class Forge24 {
         if(meal40)bath.syncOil();
         if(plume){
             double tau=.35*(1+lambda)/(1+stir+hz402*fraction402);
-            cloudMg=min(area29*.02*598000,cloudMg*exp(-h/tau)+(vapor-priorVapor));
+            double emitted=vapor-priorVapor;
+            if(rings!=null){
+                // Two gas volumes: interstitial air and the ventilated layer above.
+                double depth=.003*lambda;
+                double poreVol=area29*depth*.5;
+                double held=min(598000*poreVol,trapped+emitted);
+                emitted+=trapped-held;
+                double fraction=rate(h*(.0000399/max(1e-10,depth*depth)+stir+hz402*fraction402));
+                double exchange=(held-cloudMg*poreVol/(area29*.02))*fraction/(1+poreVol/(area29*.02));
+                trapped=held-exchange;
+                emitted+=exchange;
+            }
+            cloudMg=min(area29*.02*598000,(cloudMg+min(0,emitted))*exp(-h/tau)+max(0,emitted));
+            escaped=vapor-trapped-cloudMg;
             peakCloud=max(peakCloud,cloudMg);
         }
         if(renew)turns+=hz402*fraction402*h;
@@ -866,6 +936,10 @@ public class Forge24 {
                 Body b=body(p[1]);
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
+            }
+            case "rings404"->{
+                require(meal40&&rings==null&&plume);
+                rings=new Rings404(iron404,area29,panCap,panT,num(p,1),num(p,2),num(p,3));
             }
             case "model403"->{
                 require(meal40);
@@ -1057,6 +1131,7 @@ public class Forge24 {
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
+        if(e.rings!=null)System.out.println("#rings404,"+e.rings.t[0]+","+e.rings.t[1]+","+e.rings.t[2]+","+e.rings.peak+","+e.trapped+","+e.escaped);
         if(e.meal40)System.out.println("#source403,"+e.grossJ+","+e.rejectedJ+","+e.cloudMg+","+e.peakCloud+","+e.turns);
         if(e.meal40)System.out.println("#contact402,"+e.elapsed402+","+e.base402+","+e.touch402+","+e.open402+","+e.airborne402);
         System.out.println("#pan,"+e.panT+","+e.panCap+","+e.energyIn+","+e.lossJ+","+e.foodJ+","+e.surfaceHot+","+e.freshJ+","+e.storedJ()+","+e.vaporJ+","+e.balance());
@@ -1368,6 +1443,15 @@ public class Forge24 {
  public static void main(String[] args)throws Exception{
     if(args.length==1 && args[0].equals("--retention35")){
         for(int pct=0;pct<=3;pct++)System.out.println(retentionFactor(pct));
+        return;
+    }
+    if(args.length==1&&args[0].equals("--rings404")){
+        for(boolean iron:new boolean[]{true,false})for(int i=0;i<=100;i++)for(int j=0;j<=100-i;j++){
+            double area=PI*.127*.127;
+            Engine.Rings404 r=new Engine.Rings404(iron,area,area*.003*(iron?7870*447:2700*903),20,3,i/100.,j/100.);
+            for(int k=0;k<1000;k++)r.advance(1000,.025);
+            System.out.println(iron+","+i+","+j+","+r.t[0]+","+r.t[1]+","+r.t[2]);
+        }
         return;
     }
     load24();

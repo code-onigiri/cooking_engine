@@ -1,0 +1,5 @@
+group,site,observed_C,predicted_C,error_C,centre_share,mid_share
+fit,middle,157,155.613,-1.387,0.07,0.78
+fit,rim,55,53.456,-1.544,0.07,0.78
+check,middle,100,106.855,6.855,0.07,0.78
+check,rim,51.7,66.043,14.343,0.07,0.78
