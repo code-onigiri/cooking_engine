@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import csv
 import json
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -65,18 +66,95 @@ def parse(text):
     return trials
 
 
-def compile_trials(trials):
+SIZES = {'rice': 3, 'grain': 3, 'chicken': 14, 'beef': 14, 'pork': 14,
+         'mince': 4, 'ham': 5, 'fish': 12, 'tofu': 16, 'potato': 15,
+         'onion': 6, 'leek': 4, 'chive': 3, 'shiitake': 7, 'loaf': 15}
+PART_FIELDS = ('mass_mg mm shell_C core_C water_mg fat_mg salt_mg coat clumps brown '
+               'shell_den core_den hot_s pepper clove cinnamon basil').split()
+
+
+def thickness(key):
+    role = ROLES.get(key, key)
+    if role in SIZES:
+        return SIZES[role]
+    food = FOODS[key]
+    name = food.get('name', '')
+    if any(x in name for x in ('粉', '汁', 'ペースト', 'ピューレ', '液', 'ソース', '油')):
+        return 0
+    return {'02': 15, '06': 6, '07': 8, '08': 7, '10': 12, '11': 14}.get(
+        food['origin'][:2], 0) if key.startswith('jp') else 0
+
+
+def compile_trials(trials, pieces=False):
     for i, trial in enumerate(trials):
         yield f'@run{i}'
+        if pieces:
+            yield 'vessel28'
+        count = 0
         for j, (op, a, b, c) in enumerate(trial):
             if op == 'add':
-                yield f'add main {a} {b} 0 {c}'
+                mm = thickness(a) if pieces else 0
+                target = f'p{j}' if mm else 'main'
+                count += bool(mm)
+                if count > 32:
+                    raise ValueError('固形食材は1試行32回までです')
+                yield f'add {target} {a} {b} {mm} {c}'
+            elif pieces and count:
+                yield f'pan28 {a} {b} {c}'
             elif op == 'heat':
                 yield f'heat main - {a} {b} {c}'
             else:
                 yield f'hold main {a} {b} {c}'
             duration = 45 if j == len(trial)-1 else 1
-            yield f'chew main 6.2 1.2 {duration} 1.5 1'
+            target = '*' if pieces else 'main'
+            yield f'chew {target} 6.2 1.2 {duration} 1.5 1'
+
+
+def split_output(raw):
+    data, snapshots = [], []
+    for line in raw.splitlines():
+        if line.startswith('#step,'):
+            snapshots.append(dict(vapor_mg=int(line.split(',')[1]), parts=[]))
+        elif line.startswith('#part,'):
+            _, token, *values = line.split(',')
+            part = dict(zip(PART_FIELDS, map(float, values), strict=True))
+            snapshots[-1]['parts'].append(dict(token=token, **part))
+        else:
+            data.append(line)
+    return engine.series('\n'.join(data)), iter(snapshots)
+
+
+def aroma_scenarios(parts, bite):
+    """Sensitivity analysis. Marker units per bite, independent of taste scores."""
+    for marker in ('pepper', 'basil', 'clove', 'cinnamon'):
+        total = sum(p[marker] for p in parts)
+        if not total:
+            continue
+        for ratio in (1, 10):
+            oil = 0.
+            for p in parts:
+                fat = ratio*p['fat_mg']
+                oil += p[marker]*fat/max(1, fat+p['water_mg'])
+            dose = 6.2 / max(6.2, sum(p['mass_mg'] for p in parts)/1000)
+            retained, mobile = oil*dose, (total-oil)*dose
+            start = retained+mobile
+            nose = vent = last = 0.
+            for sample in bite:
+                dt = sample['sec']-last
+                last = sample['sec']
+                transfer = retained*(-math.expm1(-dt/30))
+                released = mobile*(-math.expm1(-dt/8))
+                lost = nose*(-math.expm1(-dt/3))
+                if sample['stage'] == 'after':
+                    transfer = released = 0.
+                retained -= transfer
+                mobile += transfer-released
+                nose += released-lost
+                vent += lost
+                assert abs(start-retained-mobile-nose-vent) < 1e-8
+                sample[f'{marker}_K{ratio}'] = nose
+            yield dict(marker=marker, ratio=ratio, oil_fraction=oil/total, dose=start,
+                       retained=retained+mobile, nose=nose, vent=vent)
 
 
 def classify(m, h, r):
@@ -104,6 +182,13 @@ def classify(m, h, r):
                   {'タンパク質変性': r['denatured'] > .5})
         candidate('ピラフ', {**base, '生米を油で炒めてから煮た': h['pilaf'] > 0,
                            '水分75%未満': wet < .75}, {'生米主体': m['grain'] > rice/2})
+    if not rice:
+        candidate('鶏スープ', {'鶏肉を加熱': h['chicken'] > 0, '水を添加': m['water'] > 0,
+                          '水分80%以上': wet >= .80, '煮込み': h['simmer'] > 0}, {})
+        candidate('じゃがいものソテー', {'じゃがいも主体': m['potato'] > sum(m.values())/2,
+                          '油で高温加熱': h['saute'] >= 15}, {})
+        candidate('炒り卵', {'卵主体': m['egg'] > sum(m.values())/2, '攪拌加熱': h['scramble'] > 0,
+                          'タンパク質変性': r['denatured'] > .6}, {})
     if m['yogurt'] > sum(m.values())/2:
         candidate('ヨーグルト状', {'乳酸あり': r['lactic_mg'] > 0, '酸凝固': r['acidGel'] > .5}, {})
     options.sort(key=lambda x: -x['points'])
@@ -113,15 +198,19 @@ def classify(m, h, r):
     return title, options
 
 
-def run(text):
+def run(text, pieces=False):
     trials = parse(text)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'lab.mouth'
-        path.write_text('\n'.join(compile_trials(trials)))
-        groups = iter(engine.series(engine.physics(path, kitchen=True)))
+        path.write_text('\n'.join(compile_trials(trials, pieces)))
+        groups, snapshots = split_output(engine.physics(path, kitchen=True))
     for i, trial in enumerate(trials):
         m, h = Counter(), Counter()
         last_hot = 0.
+        previous = {}
+        phase = {}
+        liquid = []
+        total = 0
         for j, action in enumerate(trial):
             name, _, rows = next(groups)
             if name != f'run{i}':
@@ -130,13 +219,38 @@ def run(text):
             op, a, b, c = action
             hot = r['hot_s'] - last_hot
             last_hot = r['hot_s']
+            if pieces:
+                phase = next(snapshots)
+                exposure = Counter()
+                if op == 'add':
+                    total += int(b*1000+.5)
+                    if not thickness(a):
+                        liquid.append(a)
+                for part in phase['parts']:
+                    token = part['token']
+                    keys = liquid if token == 'main' else [trial[int(token[1:])][1]]
+                    part['inputs'] = keys.copy()
+                    delta = part['hot_s'] - previous.get(token, 0)
+                    previous[token] = part['hot_s']
+                    for key in keys:
+                        role = ROLES.get(key, key)
+                        exposure[role] = max(exposure[role], delta)
+                if r['mass_mg'] + phase['vapor_mg'] != total:
+                    raise RuntimeError('鍋の質量が一致しません')
+                hot = max(exposure['rice'], exposure['grain'])
             if op == 'add':
                 m[ROLES.get(a, a)] += b
-            elif op == 'heat' and hot > 0:
+            elif op == 'heat':
                 for key in ('egg', 'chicken', 'ketchup'):
                     if m[key]:
-                        h[key] += hot
-                if m['rice'] or m['grain']:
+                        h[key] += exposure[key] if pieces else hot
+                if 85 <= b <= 120 and m['water']:
+                    h['simmer'] += exposure['chicken'] if pieces else hot if m['chicken'] else 0
+                if b >= 145 and m['oil'] and m['potato']:
+                    h['saute'] += exposure['potato'] if pieces else hot
+                if c >= .3 and m['egg']:
+                    h['scramble'] += exposure['egg'] if pieces else hot
+                if hot > 0 and (m['rice'] or m['grain']):
                     if b >= 145 and c >= .3 and r['fat'] > .018 and r['water'] < .75:
                         h['fry'] += hot
                         if m['grain'] and not m['water'] and m['oil']:
@@ -150,9 +264,11 @@ def run(text):
                         h['gentle'] += hot
             title, options = classify(m, h, r)
             result = dict(trial=i+1, step=j+1, action=action, title=title,
-                          candidates=options, state=r)
+                          candidates=options, state=r, **phase)
             if j == len(trial)-1:
                 result['bite'] = list(engine.release(rows))
+                if pieces:
+                    result['aroma'] = list(aroma_scenarios(phase['parts'], result['bite']))
             yield result
 
 
@@ -160,6 +276,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', nargs='?', type=Path)
     parser.add_argument('--find')
+    parser.add_argument('--pieces', action='store_true')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
     if args.find:
@@ -168,7 +285,7 @@ if __name__ == '__main__':
                 print(k, food.get('name', ''), food.get('coverage', ''))
     else:
         try:
-            results = list(run(args.source.read_text() if args.source else sys.stdin.read()))
+            results = list(run(args.source.read_text() if args.source else sys.stdin.read(), args.pieces))
         except ValueError as exc:
             parser.error(str(exc))
         if args.json:
@@ -180,6 +297,10 @@ if __name__ == '__main__':
                       f"{r['temp']:.1f}℃ 水分{r['water']:.1%} 糊化{r['gel']:.1%}",
                       ' / '.join(x['name']+' → '+'、'.join(x['reasons']) for x in item['candidates']))
 
+                for part in item.get('parts', []):
+                    print(' ', '+'.join(part['inputs']) or '肉汁',
+                          f"{part['mass_mg']/1000:.3f}g 表面{part['shell_C']:.1f}℃ "
+                          f"中心{part['core_C']:.1f}℃ 被覆{part['coat']:.1%}")
                 if 'bite' in item:
                     bite = item['bite']
                     end = bite[-41]

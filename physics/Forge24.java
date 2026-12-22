@@ -358,7 +358,7 @@ public class Forge24 {
             double free=max(0,.37*shrink*(q(W)+released+evaporated)-released-evaporated);
             long loss=count(10,free*rate(dt*.023*(.5+fac)));
             if(loss>0){
-                Cell dest=in?l:e.juice();
+                Cell dest=bath!=null?bath.shell:e.juice();
                 long outer=move(a,dest,W,min(a.q[W]/2,loss));
                 released+=outer+move(b,dest,W,loss-outer);
             }
@@ -430,6 +430,8 @@ public class Forge24 {
             long shell=mm==0?x:round(.3*x);
             for(Cell c:new Cell[]{b.shell,b.core}){
                 long amount=c==b.shell?shell:x-shell;
+                // Incoming ingredients start with the same zero denaturation as a fresh body.
+                if(i==P&&amount>0)c.den*=c.q[P]/(double)(c.q[P]+amount);
                 if(i==S&&amount>0)c.gel+=(v[7]-c.gel)*amount/(c.q[i]+amount);
                 double[] v24=tasteDB.get(key);
                 if(v24!=null)for(int j=0;j<8;j++)c.taste[j]+=v24[j]*amount;
@@ -607,9 +609,28 @@ public class Forge24 {
             if(m!=input[k])throw new AssertionError("component "+k+" diff "+(m-input[k]));
         }
     }
+    // One shared liquid phase. Alternate traversal to avoid always giving the
+    // first solid first access to the available coating.
+    boolean reverse;
+    void pan28(double seconds,double temp,double stir,double dt){
+        require(seconds>0&&seconds<=20000&&temp>=-45&&temp<=500&&stir>=0&&stir<=1);
+        Body bath=body("main");
+        Body[] solids=all.values().stream().filter(b->b.mm>0).toArray(Body[]::new);
+        int n=(int)ceil(seconds/(temp>105?dt/10:dt));
+        double h=seconds/n;
+        for(int i=0;i<n;i++){
+            bath.step(this,null,temp,stir,h);
+            for(int j=0;j<solids.length;j++)
+                solids[reverse?solids.length-1-j:j].step(this,bath,temp,stir,h);
+            reverse=!reverse;
+        }
+        clock+=seconds;
+    }
     void command(String line,double dt){
         String[] p=line.trim().split("\\s+");
         switch(p[0]){
+            case "vessel28"->create("main",0);
+            case "pan28"->pan28(num(p,1),num(p,2),num(p,3),dt);
             case "hold"->{body(p[1]).hold(num(p,2),num(p,3),num(p,4),dt);clock+=num(p,2);}
             case "bite"->body(p[1]).bite(num(p,2));
             case "seed"->{double seed=num(p,2);require(seed>=0&&seed<=1);body(p[1]).shell.seed=seed;}
@@ -757,8 +778,27 @@ public class Forge24 {
     double drySalt=0,freeSalt=0;
     Cell c=new Cell();double heat=0,cr=0,loss=0,area=0,lim=0,cit=0,hex=0,solid=0,gel=0;
     Set<String> seen=new HashSet<>();
-    for(String token:p[1].split(",")){
-        require(seen.add(token));Body b=e.body(token);long m=b.mass();require(m>0);
+    boolean whole=KITCHEN&&p[1].equals("*");
+    double[] summary=new double[11];
+    double pieces=0;
+    if(whole)System.out.println("#step,"+e.vapor);
+    for(String token:whole?e.all.keySet():Arrays.asList(p[1].split(","))){
+        require(seen.add(token));Body b=e.body(token);long m=b.mass();
+        if(whole&&m==0)continue;
+        require(m>0);
+        if(whole){
+            Cell a=b.shell;
+            StringBuilder line=new StringBuilder("#part,"+token);
+            for(double v:new double[]{m,b.mm,a.t,b.mm==0?a.t:b.core.t,b.q(W),b.q(F),b.q(N),
+                    b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6]})
+                line.append(",").append(v);
+            System.out.println(line);
+            summary[1]+=a.acid+b.core.acid;
+            summary[2]+=a.acidGel*m;
+            summary[3]+=b.clumps*m;
+            for(int j=3;j<7;j++)summary[j+4]+=b.notes[j];
+            pieces=max(pieces,b.hotSeconds);
+        }
         if(b.mm==0){
             if(b.q(W)>0)freeSalt+=b.q(N);else drySalt+=b.q(N);
         }
@@ -776,7 +816,13 @@ public class Forge24 {
             c.ice+=a.ice;c.cb+=a.cb;c.iv+=a.iv;c.v+=a.v;c.network+=a.network*a.cb;c.crystal+=a.crystal;
         }
     }
-    long mass=c.mass();if(KITCHEN)bite=min(bite,mass/1000.);require(bite*1000<=mass+.01);
+    long mass=c.mass();require(mass>0);
+    if(whole){
+        summary[0]=mass;summary[2]/=mass;summary[3]/=mass;
+        summary[4]=gel/max(1,c.q[S]);summary[5]=heat/c.cap();
+        summary[6]=den/max(1,c.q[P]);
+    }
+    if(KITCHEN)bite=min(bite,mass/1000.);require(bite*1000<=mass+.01);
     c.t=heat/c.cap();if(c.cb>0)c.network/=c.cb;
     c.gel=gel/max(1,c.q[S]);double initial=c.t;
     String preference=panel(e,c,initial);
@@ -848,10 +894,15 @@ public class Forge24 {
             (c.q[W]-added)/(double)mass,coreWater/mass,gel/mass,soft/mass,
             den/max(1,c.q[P]),c.tr[0]*factor/1000})row.append(",").append(val);
         if(KITCHEN){
+            if(whole){
+                for(double x:summary)row.append(",").append(x);
+                row.append(",").append(pieces);
+            }else{
             Body b=e.body(p[1]);
             Cell a=b.shell;
             for(double x:new double[]{mass,a.acid,a.acidGel,b.clumps,a.gel,a.t,a.den,
                     b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.hotSeconds})row.append(",").append(x);
+            }
         }
         System.out.println(row);
     }
