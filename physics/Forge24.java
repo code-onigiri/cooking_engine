@@ -312,6 +312,7 @@ public class Forge24 {
     void step(Engine e,Body bath,double temp,double stir,double dt){
         if(mass()==0)return;
         Cell a=shell,b=core;
+        Water36 water36=thermal instanceof Material32 m36?m36.water:null;
         boolean in=bath!=null&&bath!=this&&bath.mass()>0;
         Cell l=in?bath.shell:null;
         double size=max(.1,mm),fac=active(),g=mass()*.001;
@@ -327,7 +328,7 @@ public class Forge24 {
                 double r=rate(dt*(.005+.018*stir)*fac);
                 diffuse(l,a,N,0,r);diffuse(l,a,U,1,r*.72);
                 double cap=max(0,2.1*q(S)+.35*q(P)-q(W));
-                move(l,a,W,count(2,cap*rate(dt*.006*fac*clamp01((l.t-45)/40))));
+                if(water36==null)move(l,a,W,count(2,cap*rate(dt*.006*fac*clamp01((l.t-45)/40))));
                 move(a,l,S,count(3,a.q[S]*rate(dt*.00032*a.gel*fac*(1+stir))));
                 move(a,l,P,count(4,a.q[P]*rate(dt*.00022*(1-a.den)*fac)));
                 double flow=rate(dt*.009*fac*(1+stir));
@@ -357,6 +358,7 @@ public class Forge24 {
         if(mm>0){
             if(thermal instanceof Material32 layers&&layers.face!=null)
                 layers.contact(this,bath.shell,dt,stir);
+            if(water36!=null)water36.step(this,bath.shell,dt,e.load36);
             if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
             else exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
             if(!(thermal instanceof Material32)){
@@ -378,7 +380,7 @@ public class Forge24 {
             if(thermal instanceof Material32 m&&m.axis!=0)
                 shrink*=retentionFactor(100.*q(N)/mass());
             double free=max(0,.37*shrink*(q(W)+released+evaporated)-released-evaporated);
-            long loss=count(10,free*rate(dt*.023*(.5+fac)));
+            long loss=water36!=null?0:count(10,free*rate(dt*.023*(.5+fac)));
             if(loss>0){
                 Cell dest=bath!=null?bath.shell:e.juice();
                 long outer=move(a,dest,W,min(a.q[W]/2,loss));
@@ -658,6 +660,7 @@ public class Forge24 {
     double balance(){
         return freshJ+energyIn-lossJ-panCap*(panT-startT)-storedJ()-vaporJ;
     }
+    double load36;
     double startT,area29,energyIn,lossJ,foodJ,surfaceHot;
     double[][] trace=new double[0][];
     void setup29(String metal,double preheat,double kg,double diameter){
@@ -710,6 +713,8 @@ public class Forge24 {
             if(a.t>20&&a.q[W]>0){
                 double drive=max(0,pressure(a.t)*a.activity()-.5*pressure(20));
                 double mg=area*drive*5500*(.6+.4*stir)*h;
+                if(b.thermal instanceof Material32 m&&m.water!=null)
+                    mg*=1-clamp01(groups[0].q(W)/(double)b.mass());
                 long n=min(a.q[W],min((long)((a.t-20)*a.cap()/2.26),b.count(21,mg)));
                 b.removeVapor(this,n);
             }
@@ -779,12 +784,22 @@ public class Forge24 {
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
             }
-            case "couple31","cells32","shape34","plane35","normal35"->{
+            case "press36"->{
+                load36=num(p,1);require(load36>=0&&load36<=100);
+                for(Body b:all.values())if(b.thermal instanceof Material32 m&&m.water!=null)
+                    m.water.prepare(0,load36);
+            }
+            case "water36","muscle36","couple31","cells32","shape34","plane35","normal35"->{
                 Body b=body(p[1]);
                 require(area29>0&&b.mm>0&&b.thermal==null);
                 b.thermal=!p[0].equals("couple31")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
                 if(b.thermal instanceof Material32 m){
                     m.axis=p[0].equals("plane35")?1:p[0].equals("normal35")?2:0;
+                    if(p[0].endsWith("36")){
+                        m.water=new Water36(m,b,p[0].equals("muscle36"));
+                        m.water.prepare(0,load36);
+                        if(m.water.meat)m.axis=1;
+                    }
                     m.deform=m.axis!=0||p[0].equals("shape34");
                 }
             }

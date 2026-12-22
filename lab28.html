@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>鍋の中 ｜ Cooking Engine 3.5</title>
+<title>鍋の中 ｜ Cooking Engine 3.6</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f3eb;color:#183f39;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 header{background:#163e37;color:white;padding:18px max(5vw,16px);display:flex;align-items:center;justify-content:space-between}
@@ -16,13 +16,13 @@ progress{accent-color:#bf582d;width:56px;height:10px}#status{margin-bottom:12px}
 summary{cursor:pointer}label{font-weight:600;display:block;margin-top:12px}
 @media(max-width:820px){main{display:block}header small{font-size:10px}textarea{height:165px}}
 </style>
-<header><h1>鍋の中</h1><small>COOKING ENGINE　/　3.5</small></header>
+<header><h1>鍋の中</h1><small>COOKING ENGINE　/　3.6</small></header>
 <main><aside><section>
 <h2>実験を組み立てる</h2>
 <label for="preset">比較例</label><select id="preset"><option>炒飯の投入順と攪拌</option><option>スープ・ソテー・炒り卵</option><option>空の鍋から</option><option>鍋と火力の比較</option><option>多層加熱と温度差</option><option>多層鍋と収支の検証</option><option>層ごとの塩分と組織</option><option>肉の切り口と余熱</option></select>
 <label for="search">食材を検索</label><input id="search" placeholder="にんじん、rice など"><select id="food" aria-label="食材"></select>
 <div class="row"><input id="grams" aria-label="投入量" type="number" value="50" min="0.01" step="any"> g <button id="add">＋ 投入</button></div>
-<label for="script">工程</label><small>grid 形状 直径または厚さmm 層数<br>env 秒 媒体℃ 熱伝達率<br>pan 材質 初期℃ kg 直径cm [層数 cells [shrink / plane / normal]]<br>肉の繊維方向　plane 鍋と平行、normal 鍋に垂直<br>cut 食材ID up または down<br>fire 秒 実効W 攪拌率<br>従来の heat は 秒 設定℃ 攪拌率。<br>--- の行で鍋を分けます。</small>
+<label for="script">工程</label><small>grid 形状 直径または厚さmm 層数<br>env 秒 媒体℃ 熱伝達率<br>pan 材質 初期℃ kg 直径cm [層数 cells [shrink / plane / normal / water]]<br>water では press 荷重kPa（0で解除）<br>肉の繊維方向　plane 鍋と平行、normal 鍋に垂直<br>cut 食材ID up または down<br>fire 秒 実効W 攪拌率<br>従来の heat は 秒 設定℃ 攪拌率。<br>--- の行で鍋を分けます。</small>
 <textarea id="script" rows="14" spellcheck="false"></textarea>
 <button id="heat">＋ 加熱</button> <button id="new">＋ 別の鍋</button>
 <button id="run" disabled>調理して比較</button></section>
@@ -126,6 +126,12 @@ function render(trial){
  ${x.parts.filter(p=>p.cut).map(p=>`<section style="margin-top:12px;background:#fdf1de"><b>${p.inputs[0]}　切り口を${p.cut.face==='down'?'下':'上'}にして2枚　各${p.mm} mm</b>
  <p>切り口 ${fmt(p.cut.face_C)}℃　半片の中央 ${fmt(p.cut.mid_C)}℃　元の表面 ${fmt(p.shell_C)}℃</p>
  <small>断面からの累積流出 ${fmt(p.cut.drip_mg/1000,3)} g　断面からの蒸発 ${fmt(p.cut.vapor_mg/1000,3)} g</small></section>`).join('')}
+ ${x.parts.filter(p=>p.water36).map(p=>{
+ const w=p.water36;
+ return `<section style="padding:10px;background:#e7f1ed"><b>${p.inputs[0]}　水分収支・${fmt(w.kPa)} kPa</b>
+ <p>結合水 ${fmt(w.bound/1000,3)} g　固定化水 ${fmt(w.held/1000,3)} g　自由水 ${fmt(w.free/1000,3)} g</p>
+ 累計吸水 ${fmt(w.incoming/1000,3)} g　累計排水 ${fmt(w.outgoing/1000,3)} g（蒸発を除く）
+ ${w.myosin>0?`<p>変性指標　ミオシン ${pct(w.myosin)}　筋形質・コラーゲン群 ${pct(w.collagen_group)}　アクチン ${pct(w.actin)}</p>`:''}</section>`}).join('')}
  ${auditPanel(x)}
  ${chart(x)}
  ${x.pan&&x.pan.layers?'<details><summary>食材ごとの温度分布</summary>'+x.parts.filter(p=>p.thermal).map(thermalPlot).join('<hr>')+'</details>':''}

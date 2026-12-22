@@ -42,6 +42,7 @@ class Trial(list):
     cells = False
     shrink = False
     fiber = None
+    water36 = False
     grid = None
     pan = None
 
@@ -65,6 +66,9 @@ def parse(text):
             case ['env', sec, temp, h] if trial and trial.grid:
                 trial.append(('env', number(sec,.01,20000), number(temp,0,100), number(h,.01,1e9)))
             case ['pan', metal, temp, kg, cm, *extra] if not trial and not trial.grid and trial.pan is None and metal in ('iron', 'aluminum'):
+                if extra[1:]==['cells','water']:
+                    trial.water36=True
+                    extra.pop()
                 if len(extra)==3 and extra[1]=='cells' and extra[2] in ('plane','normal'):
                     trial.fiber=extra[2]
                     extra[2]='shrink'
@@ -84,6 +88,8 @@ def parse(text):
                 if face not in ('up','down') or key not in FOODS or not thickness(key):
                     raise ValueError('cut の対象は固形食材、向きは up / down です')
                 trial.append(('cut',key,face,0))
+            case ['press', load] if trial.water36 and trial:
+                trial.append(('press',number(load,0,100),0,0))
             case ['fire', sec, watts, stir] if trial and trial.pan:
                 trial.append(('fire', number(sec, .01, 3600), number(watts, 0, 10000),
                               number(stir, 0, 1)))
@@ -159,9 +165,13 @@ def compile_trials(trials, pieces=False):
                     mode = 'cells32' if trial.cells else 'couple31'
                     if trial.shrink and ROLES.get(a,a) in ('chicken','pork','beef','jp11127'):
                         mode=trial.fiber+'35' if trial.fiber else 'shape34'
+                    if trial.water36:
+                        mode='muscle36' if ROLES.get(a,a) in ('chicken','pork','beef','jp11127') else 'water36'
                     yield f'{mode} {target} {trial.layers}'
                 if trial.grid:
                     yield f'grid30 {target} {dim} {layers} {diameter}'
+            elif op == 'press':
+                yield f'press36 {a}'
             elif op == 'cut':
                 targets=available.pop(a, [])
                 if not targets:
@@ -201,6 +211,10 @@ def split_output(raw):
                                          trace=[])
         elif line.startswith('#input,'):
             snapshots[-1]['input_mg'] = dict(zip(COMPONENTS, map(int,line.split(',')[1:]), strict=True))
+        elif line.startswith('#water36,'):
+            snapshots[-1]['parts'][-1]['water36']=dict(zip(
+                'bound held free incoming outgoing kPa myosin collagen_group actin'.split(),
+                map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#dose,'):
             snapshots[-1]['parts'][-1]['thermal']['dose']=list(map(float,line.split(',')[1:]))
         elif line.startswith('#fiber,'):
@@ -325,6 +339,7 @@ def compact_pan(trial):
     out.cells = trial.cells
     out.shrink = trial.shrink
     out.fiber = trial.fiber
+    out.water36 = trial.water36
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
@@ -355,6 +370,10 @@ def audit_phase(phase):
             if ts!=profile[-1] or p.get('cut',{}).get('face_C',tc)!=profile[0]:
                 raise RuntimeError('表面または中心温度と多層データが一致しません')
             tc=math.fsum(profile[:-1])/(len(profile)-1)
+        if 'water36' in p:
+            w=p['water36']
+            if min(w.values())<0 or w['bound']+w['held']+w['free']!=shell['water']+core['water']:
+                raise RuntimeError('水分区分の収支が一致しません')
         if 'cells' in p:
             cells=p['cells']
             if len(cells)!=int(p['thermal']['layers']) or [x['C'] for x in cells]!=profile:
@@ -482,7 +501,7 @@ def run(text, pieces=False, compact=False):
                                 part['core_C']=part['cut']['mid_C']
                                 th['diameter_mm']=part['mm']
                                 th['face_t90_s']=th.pop('t90_s')
-                            if op in ('add','cut'):
+                            if op in ('add','cut','press'):
                                 th['trace']=[]
                     audit_phase(phase)
                 if r['mass_mg'] + phase['vapor_mg'] != total:

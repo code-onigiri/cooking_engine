@@ -1,6 +1,12 @@
-# cooking_engine v3.5
+# cooking_engine v3.6
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v3.6　吸水・排水と荷重
+
+[研究ノート](research36.md) ・ [比較画面](compare36.html) ・ [実験入力](trials36.txt) ・ [数値](balance36.csv)
+
+鍋の末尾を `16 cells water` にすると、水の出入りと3区分の残量を確認できます。`press 10` で10 kPa、`press 0` で解除し、`fire 120 0 0` で加熱せずに120秒進めます。旧モードは比較のため残しています。
 
 ## v3.5　筋繊維方向、塩による保水と海外実測との照合
 

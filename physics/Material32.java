@@ -6,6 +6,7 @@ class Material32 extends PanLayers31 {
     // combined inventory of both identical halves, ordered cut face -> skin.
     // Constant mean density, isotropic or fiber-weighted deformation in material coordinates.
     // radius is the reference path (also the whole path after splitting).
+    Water36 water;
     boolean deform;
     final long initialMg;
     int axis; // 1 fibers in pan plane, 2 fibers along thickness
@@ -95,6 +96,7 @@ class Material32 extends PanLayers31 {
                 a.diffuseTaste(bath,r);
             }
         }
+        if(water!=null)return;
         // Drain the same physical depth regardless of mesh spacing.
         // The 1 mm active depth and 0.023/s rate are scenario parameters.
         double remaining=min(.7,.001/path());
@@ -190,7 +192,14 @@ class Material32 extends PanLayers31 {
         double u=volume[i-1],v=volume[i];
         double freeA=wa-a.bound()+.3*a.den*min(wa,a.q[2]*2.);
         double freeB=wb-b.bound()+.3*b.den*min(wb,b.q[2]*2.);
-        flux(i,2,0,(freeA*v-freeB*u)/(u+v)*Forge24.rate(dose*2));
+        if(water==null)flux(i,2,0,(freeA*v-freeB*u)/(u+v)*Forge24.rate(dose*2));
+        else {
+            double request=water.interior(i,dose);
+            double available=request>0?wa-a.bound()-a.ice:wb-b.bound()-b.ice;
+            flux(i,2,0,copySign(min(abs(request),max(0,floor(available))),request));
+            water.excess[i-1]=a.q[0]-water.capacity[i-1];
+            water.excess[i]=b.q[0]-water.capacity[i];
+        }
         flux(i,3,1,(a.q[1]*v-b.q[1]*u)/(u+v)*Forge24.rate(.1*dose));
     }
     @Override void conduct(Forge24.Body b,double dt){
@@ -232,6 +241,7 @@ class Material32 extends PanLayers31 {
     }
     @Override void output(){
         super.output();
+        if(water!=null)water.output();
         if(deform)System.out.println("#shape,"+scale+","+path()*(face==null?2000:1000)+","+initialMg*areaScale/(radius*2000)*(face==null?1:2)+","+initialMg);
         if(axis!=0)System.out.println("#fiber,"+axis+","+transverse+","+longitudinal+","+areaScale);
         if(face!=null)System.out.println("#cut,"+face+","+cutTime+","+midTemperature()+","+dripMg+","+vaporMg+","+cutJ);
