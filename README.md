@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α4
+# cooking_engine v4.0 α5
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α5　食材群の配置と焼きむら
+
+[研究ノート](research405.md) ・ [比較画面](compare405.html) ・ [局所試験](local405.csv) ・ [標準38品](results405.csv) ・ [中間配置38品](mid405.csv) ・ [計算時間](bench405.csv) 。zones の末尾に spatial を指定して有効化。
 
 ## v4.0 α4　鍋底の3領域と食材間の蒸気
 

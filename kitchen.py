@@ -48,6 +48,7 @@ class Trial(list):
     meal40 = False
     source = None
     zones = None
+    spatial = False
     features = '111'
     broth = False
     grid = None
@@ -105,7 +106,10 @@ def parse(text):
                         raise ValueError('鍋の層数は2〜64の整数です')
                     trial.layers = int(extra[0])
                 trial.pan = (metal, number(temp, 0, 500), number(kg, .2, 10), number(cm, 10, 60))
-            case ['zones', mm, centre, mid] if trial.meal40 and not trial and trial.zones is None:
+            case ['zones', mm, centre, mid, *mode] if trial.meal40 and not trial and trial.zones is None:
+                if mode and mode!=['spatial']:
+                    raise ValueError('zones の追加指定は spatial のみです')
+                trial.spatial=bool(mode)
                 trial.zones=(number(mm,.2,20),number(centre,0,1),number(mid,0,1))
                 if sum(trial.zones[1:])>1 or trial.features[0]=='0':
                     raise ValueError('鍋の入熱比または蒸気設定が不正です')
@@ -139,6 +143,10 @@ def parse(text):
                 if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
                     raise ValueError('whip は10℃の生クリーム単独に対応します')
                 trial.append(('whip',number(sec,1,3599),0,0))
+            case ['place', loc] if trial.spatial and trial and trial[-1][0]=='add':
+                if loc not in ('centre','mid','rim') or not thickness(trial[-1][1]):
+                    raise ValueError('固体投入の直後に centre / mid / rim を指定してください')
+                trial.append(('place',('centre','mid','rim').index(loc),0,0))
             case ['toss', hz, fraction, rise] if trial.meal40 and trial and not trial.covered37:
                 trial.append(('toss',number(hz,0,5),number(fraction,0,1),number(rise,0,300)))
             case ['press', load] if trial.water36 and trial:
@@ -203,6 +211,8 @@ def compile_trials(trials, pieces=False):
                 yield 'rings404 '+' '.join(map(str,trial.zones))
         if trial.covered37:
             yield 'cover37'
+        if trial.spatial:
+            yield 'spatial405'
         count = 0
         available = {}
         for j, (op, a, b, c) in enumerate(trial):
@@ -237,6 +247,8 @@ def compile_trials(trials, pieces=False):
                 yield f'knead main {c} {a} {b}'
             elif op == 'whip':
                 yield f'whip main {a}'
+            elif op == 'place':
+                yield f'place405 p{j-1} {a}'
             elif op == 'toss':
                 yield f'toss402 {a} {b} {c}'
             elif op == 'press':
@@ -277,6 +289,9 @@ def split_output(raw):
                                                           temperatures=values[10:], trace=[])
         elif line.startswith('#profile,'):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
+        elif line.startswith('#local405,'):
+            snapshots[-1]['parts'][-1]['local']=dict(zip(
+                'centre mid rim contact_C area_m2s evaporated_mg'.split(),map(float,line.split(',')[1:]),strict=True))
         elif line.startswith('#rings404,'):
             snapshots[-1]['zones']=dict(zip('centre_C mid_C rim_C peak_C trapped_mg escaped_mg'.split(),
                 map(float,line.split(',')[1:]),strict=True))
@@ -444,13 +459,14 @@ def compact_pan(trial):
     out.covered37 = trial.covered37
     out.meal40 = trial.meal40
     out.zones=trial.zones
+    out.spatial=trial.spatial
     out.source,out.features=trial.source,trial.features
     out.broth = trial.broth
     seen = {}
     for op,key,g,t in trial:
         if op != 'add':
             seen.clear()
-        elif trial.layers or thickness(key):
+        elif (trial.layers or thickness(key)) and not (trial.spatial and thickness(key)):
             prior = seen.get((key,t))
             if prior is not None:
                 mg = int(out[prior][2]*1000+.5) + int(g*1000+.5)
@@ -612,7 +628,7 @@ def run(text, pieces=False, compact=False):
                                 part['core_C']=part['cut']['mid_C']
                                 th['diameter_mm']=part['mm']
                                 th['face_t90_s']=th.pop('t90_s')
-                            if op in ('add','cut','press','toss'):
+                            if op in ('add','cut','press','toss','place'):
                                 th['trace']=[]
                     audit_phase(phase)
                     if trial.meal40:

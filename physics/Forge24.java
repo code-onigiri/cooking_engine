@@ -240,6 +240,9 @@ public class Forge24 {
     double hotSeconds,frySeconds,contactDuty=1,turnRate,orientation=1;
     String lastFace;
     double otherPatch=20;
+    int placed=-1;
+    double bias,localT,contactArea,airArea,contactIntegral;
+    final double[] location=new double[3];
     double simmer40;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
     double[] residual=new double[22];
@@ -439,7 +442,7 @@ public class Forge24 {
         texture(dt,temp);
         if(e.meal40&&in&&l.q[W]>0&&l.t>=85&&l.t<=105&&a.t>=60)simmer40+=dt;
         if(a.t>=60)hotSeconds+=dt;
-        if(a.t>=60&&e.panMode&&e.panT>=145)frySeconds+=dt*contactDuty;
+        if(a.t>=60&&e.panMode&&(e.spatial?localT:e.panT)>=145)frySeconds+=dt*contactDuty;
         if(q(S)>0){
             double t=mm>0?b.t:a.t;
             retro+=(1-retro)*rate(dt*.00003*clamp01((30-t)/25)*max(a.gel,b.gel));
@@ -734,6 +737,39 @@ static class Rings404 {
 }
 
     Rings404 rings;
+    boolean spatial;
+    final double[] demand=new double[3];
+    // Area already includes the alpha2 shadow correction. Only restrict
+    // additional crowding if local demand exceeds physical plate area.
+    void distribute(Body[] groups,double footprint,double total,double packed,double flight,double stir,double h){
+        Arrays.fill(demand,0);
+        for(Body b:groups){
+            double mobile=loose402(b,groups[0]);
+            b.bias*=exp(-h*(stir+hz402*fraction402)*mobile);
+            double base=footprint*weight(b)/total;
+            double top=base*(1-mobile+mobile*packed);
+            double lifted=base*mobile*packed*flight;
+            b.contactArea=top-lifted;b.airArea=top+lifted;
+            for(int i=0;i<3;i++){
+                b.location[i]=(1-b.bias)*rings.load[i]+(b.placed==i?b.bias:0);
+                demand[i]+=b.location[i]*b.contactArea;
+            }
+        }
+    }
+    void localize(Body b){
+        double f=0;
+        for(int i=0;i<3;i++){
+            double weight=b.location[i]*min(1,area29*Rings404.w[i]/max(1e-20,demand[i]));
+            rings.load[i]=weight;f+=weight;
+        }
+        b.localT=0;
+        for(int i=0;i<3;i++){
+            rings.load[i]/=f;
+            b.localT+=rings.load[i]*rings.t[i];
+        }
+        b.airArea-=b.contactArea*(1-f);
+        b.contactArea*=f;
+    }
     boolean iron404;
     double trapped,escaped;
     boolean meal40;
@@ -809,6 +845,7 @@ static class Rings404 {
         panT+=(watts-loss)*h/panCap;
         require(panT<=550);
         double initial=rings==null?panT:rings.contact(footprint/area29,stir),qsum=0;
+        if(spatial)distribute(groups,footprint,total,packed,flight,stir,h);
         for(Body b:groups){
             Cell a=b.shell;
             if(a.mass()==0)continue;
@@ -817,8 +854,15 @@ static class Rings404 {
             double top=area*(1-movable+movable*packed);
             double lifted=area*movable*packed*flight;
             double exposed=top+lifted;
-            b.contactDuty=area>0?(top-lifted)/area:0;
+            double projected=area;
             area=top-lifted;
+            if(spatial){
+                localize(b);
+                initial=b.localT;
+                area=b.contactArea;exposed=b.airArea;
+                b.contactIntegral+=area*h;
+            }
+            b.contactDuty=projected>0?area/projected:0;
             touch402+=area*h;open402+=exposed*h;airborne402+=lifted*h;
             b.turnRate=renew?hz402*fraction402*movable:0;
             if(b.thermal instanceof Material32 grid&&grid.face!=null){
@@ -859,7 +903,7 @@ static class Rings404 {
         for(int i=1;i<groups.length;i++){
             Body item=groups[reverse?groups.length-i:i];
             double prev=item.thermal==null?0:item.thermal.t[0];
-            item.step(this,bath,panT,stir,h);
+            item.step(this,bath,spatial?item.localT:panT,stir,h);
             if(item.thermal instanceof PanLayers31 grid)grid.finish(item,h,prev);
         }
         if(meal40)bath.syncOil();
@@ -936,6 +980,14 @@ static class Rings404 {
                 Body b=body(p[1]);
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
+            }
+            case "spatial405"->{require(rings!=null);spatial=true;}
+            case "place405"->{
+                Body b=body(p[1]);
+                int i=Integer.parseInt(p[2]);
+                require(spatial&&b.mm>0&&i>=0&&i<3);
+                b.placed=i;b.bias=1;
+                Arrays.fill(b.location,0);b.location[i]=1;
             }
             case "rings404"->{
                 require(meal40&&rings==null&&plume);
@@ -1152,6 +1204,7 @@ static class Rings404 {
                     b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.patch,b.toast,b.charred,b.frySeconds})
                 line.append(",").append(v);
             System.out.println(line);
+            if(e.spatial)System.out.println("#local405,"+b.location[0]+","+b.location[1]+","+b.location[2]+","+b.localT+","+b.contactIntegral+","+b.evaporated);
             if(e.area29>0)System.out.println("#umami37,"+(a.taste[0]+b.core.taste[0])+","+(a.taste[1]+b.core.taste[1])+","+(a.taste[2]+b.core.taste[2]));
             if(e.meal40)System.out.println("#matrix40,"+b.air+","+b.inversion+","+b.viscosity+","+b.liquid.drops+","+b.liquid.cream+","+b.net+","+b.crisp()+","+b.shell.crystal+","+b.simmer40);
             if(b.thermal!=null)b.thermal.output();
@@ -1372,7 +1425,19 @@ static class Rings404 {
             for(int k=0;k<count;k++)e.add("p"+k,k%2==0?"rice":"chicken",
                 (k%2==0?360.:140.)/count,k%2==0?3:14,20);
             groups[j]=e.all.values().toArray(Body[]::new);
-            if(layered)for(Body b:groups[j])if(b.mm>0)b.thermal=version==32?new Material32(b,16):new PanLayers31(b,16);
+            if(version==405){
+                e.meal40=e.retain=e.renew=e.plume=e.spatial=true;
+                e.rings=new Engine.Rings404(true,e.area29,e.panCap,185,3,.07,.78);
+                for(int k=0;k<count;k++){
+                    Body b=e.body("p"+k);
+                    Material32 grid=new Material32(b,16);b.thermal=grid;
+                    grid.water=new Water36(grid,b,k%2==1);
+                    grid.water.flow=new Flow37(grid.water,k%2==0?"rice":"chicken");
+                    grid.water.prepare(0,0);
+                    if(k%2==1){grid.axis=1;grid.deform=true;}
+                    b.placed=k%3;b.bias=1;
+                }
+            }else if(layered)for(Body b:groups[j])if(b.mm>0)b.thermal=version==32?new Material32(b,16):new PanLayers31(b,16);
         }
         double[] times=new double[1000];double sum=0;
         for(int i=-500;i<1000;i++){
@@ -1472,7 +1537,8 @@ static class Rings404 {
             }
         }
     }
-    if(args.length>0&&args[0].equals("phasebench"))benchPhases();
+    if(args.length>0&&args[0].equals("bench405"))benchPan(405);
+    else if(args.length>0&&args[0].equals("phasebench"))benchPhases();
     else if(args.length>0&&args[0].equals("bench31"))benchPan(31);
     else if(args.length>0&&args[0].equals("bench32"))benchPan(32);
     else if(args.length>0&&args[0].equals("bench30"))bench30();
