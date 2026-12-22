@@ -705,6 +705,19 @@ public class Forge24 {
     }
     coeff=Files.readAllLines(Path.of("coeff24.txt")).stream().mapToDouble(Double::parseDouble).toArray();
  }
+ // Parallel fracture of the crust-bearing outer fraction and the rest of each solid.
+ // gain is a sensitivity setting, not a measured material constant.
+ static final double GAIN=Double.parseDouble(System.getProperty("lab.fracture","0.5"));
+ record Layer(double mass,double area,double outer,double rateRatio){
+    static Layer of(Body b){
+        double outer=b.shell.mass()/(double)b.mass()*clamp01(b.crust);
+        double ratio=(1+GAIN*clamp01(b.crisp()))/(1+GAIN*clamp01(b.toughness()));
+        return new Layer(b.mass(),b.mm*b.mm,outer,ratio);
+    }
+    double intact(double dose,double core){
+        return core+outer*(exp(-dose*rateRatio)-core);
+    }
+ }
  static final boolean DETAIL=Boolean.getBoolean("lab.detail");
  static final String ORAL="trial,op,sec,chews,food_g,saliva_g,C,area_mm2,crisp,modulus,ice_pct,starch_used_mg,maltose_mg100,salt_pct,glutamate_mg100,imp_mg100,gmp_mg100,euc_g100,glucose_mg100,fructose_mg100,succinic_mg100,malic_mg100,citric_mg100,caffeine_mg100,sucrose_pct,lim,cit,hex,sweetPanel,likePanel";
  static String panel(Engine e,Cell c,double temp){
@@ -726,6 +739,8 @@ public class Forge24 {
     double bite=Engine.num(p,2),hz=Engine.num(p,3),duration=Engine.num(p,4),flow=Engine.num(p,5),enzyme=Engine.num(p,6);
     require(bite>=.1&&bite<=100&&hz>=.2&&hz<=3&&duration>=1&&duration<=120&&flow>=0&&flow<=20&&enzyme>=0&&enzyme<=5);
     double brown=0,coreWater=0,soft=0,den=0;
+    require(GAIN>=0&&GAIN<=2);
+    List<Layer> layers=new ArrayList<>();
     double drySalt=0,freeSalt=0;
     Cell c=new Cell();double heat=0,cr=0,loss=0,area=0,lim=0,cit=0,hex=0,solid=0,gel=0;
     Set<String> seen=new HashSet<>();
@@ -738,7 +753,7 @@ public class Forge24 {
         coreWater+=b.core.q[W];soft+=b.shell.soft*m;
         den+=b.core.den*b.core.q[P]+b.shell.den*b.shell.q[P];
         cr+=m*b.crisp();loss+=m*b.crisp()*max(0,.15-b.breakStrain())/.025;
-        if(b.mm>0){area+=m*b.mm*b.mm;solid+=m;}
+        if(b.mm>0){area+=m*b.mm*b.mm;solid+=m;layers.add(Layer.of(b));}
         lim+=b.notes[0];cit+=b.notes[1];hex+=b.notes[2];
         for(Cell a:new Cell[]{b.shell,b.core}){
             heat+=a.cap()*a.t;gel+=a.q[S]*a.gel;
@@ -794,6 +809,17 @@ public class Forge24 {
         require(c.mass()==mass+added&&c.q[W]>=0&&c.q[S]>=0);
         if(tick%5!=0&&tick!=steps)continue;
         double fragments=rate(k*chews);
+        double particleArea=area/max(1,solid)*exp(-k*chews);
+        if(GAIN>0&&solid>0){
+            double intactMass=0, areaSum=0, core=exp(-k*chews);
+            for(Layer layer:layers){
+                double still=layer.mass()*layer.intact(k*chews,core);
+                intactMass+=still;
+                areaSum+=still*layer.area();
+            }
+            fragments=clamp01(1-intactMass/solid);
+            particleArea=areaSum/solid;
+        }
         double access=1-solid/mass*(1-fragments);
         double salt=freeSalt+drySalt*rate(.16*t*min(1,flow/1.5))+(c.q[N]-freeSalt-drySalt)*fragments;
         double factor=100000.*access/c.mass();
@@ -801,7 +827,7 @@ public class Forge24 {
         double euc=g/1000*(1+1.218*(i+2.3*j));
         double broken=cr>0?cr/mass*exp(-floor(chews)*loss/cr):0;
         StringBuilder row=new StringBuilder(id+","+op);
-        for(double v:new double[]{t,chews,bite,added*scale/1000,c.t,area/max(1,solid)*exp(-k*chews),broken,c.modulus(),100*c.ice/c.mass(),used*scale,(c.taste[5]*access+newSugar)*100000/c.mass(),salt*100/c.mass(),g,i,j,euc,c.taste[3]*factor,c.taste[4]*factor,c.taste[6]*factor,c.taste[7]*factor,c.tr[3]*factor,c.tr[4]*factor,c.tr[1]*factor/1000*(c.q[U]==0?0:c.dissolved()/c.q[U]),nose[0]*scale,nose[1]*scale,nose[2]*scale}){
+        for(double v:new double[]{t,chews,bite,added*scale/1000,c.t,particleArea,broken,c.modulus(),100*c.ice/c.mass(),used*scale,(c.taste[5]*access+newSugar)*100000/c.mass(),salt*100/c.mass(),g,i,j,euc,c.taste[3]*factor,c.taste[4]*factor,c.taste[6]*factor,c.taste[7]*factor,c.tr[3]*factor,c.tr[4]*factor,c.tr[1]*factor/1000*(c.q[U]==0?0:c.dissolved()/c.q[U]),nose[0]*scale,nose[1]*scale,nose[2]*scale}){
             require(Double.isFinite(v));row.append(",").append(round(v*1e6)/1e6);
         }
         row.append(",").append(tick==steps?preference:",");

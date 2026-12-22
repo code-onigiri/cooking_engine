@@ -1,0 +1,71 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cooking Engine 2.6　口内の比較実験</title>
+<style>
+*{box-sizing:border-box} body{font:15px/1.65 system-ui;color:#173630;background:#f6f4eb;max-width:1060px;margin:auto;padding:3vw}
+h1{font-size:clamp(22px,4vw,34px);margin:6px 0} h2{font-size:18px;margin:0 0 8px}small,footer{color:#506156}small{letter-spacing:.12em}
+section,main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+article,aside{background:#fffefa;padding:16px;border-radius:14px}
+button,select{max-width:100%;font:inherit;color:inherit;padding:7px 10px;border:1px solid #d1d5ca;border-radius:8px;background:white;cursor:pointer}
+select{width:100%;margin:5px 0}button:hover{background:#ececdf}strong,b{font-variant-numeric:tabular-nums}
+.a{color:#026b64}.b{color:#ae481e}label{font-weight:bold}
+header{display:flex;align-items:center;gap:12px;padding:12px 0;position:sticky;top:0;background:#f6f4eb}
+input{accent-color:#006b65;flex:1;min-width:20px}output{min-width:75px;text-align:right}
+svg{display:block;width:100%}aside{margin:16px 0}td,th{text-align:right;padding:5px;border-bottom:1px solid #eee}td:first-child,th:first-child{text-align:left}table{width:100%}p{margin:6px 0 16px}footer{font-size:13px}
+@media(max-width:620px){main{grid-template-columns:1fr}body{font-size:13px}article,aside{padding:10px}section{gap:6px}select{padding:5px}}
+</style>
+<small>COOKING ENGINE　/　2.6</small>
+<h1>ひと口を、同じ時計で比べる</h1>
+<p>衣の割れ方、味の放出、咀嚼後の余韻を比較。すべてモデルの試算で、時間はシミュレーション上の秒数です。</p>
+<section><article><label class="a">A　実線<select id="a"></select></label><div id="sa"></div></article>
+<article><label class="b">B　破線<select id="b"></select></label><div id="sb"></div></article></section>
+<header><button id="play">▶ 再生</button><input id="time" type="range" aria-label="経過時間" step=".25" min="0" value="1"><output id="now"></output></header>
+<main id="plots"></main>
+<aside><h2>衣の影響を変えた場合</h2>
+<p>上のグラフは係数0.5。0は旧版。下表の「上限」は自動終了の条件を満たさないまま計算を終えた例です。</p>
+<table><thead><tr><th>係数</th><th class="a">A</th><th class="b">B</th></tr></thead><tbody id="sweep"></tbody></table></aside>
+<footer>点線の水平線は粒子面積の仮の基準2.2 mm²。時刻は直近の観測点の値。余韻は終了後20秒。味覚は単一溶質の水溶液を参照し、未測定・範囲外は「—」。香気信号は任意単位。肉汁は内部水分の放出推定です。食品の安全性や実際の嚥下可否は判断できません。</footer>
+<script>
+const [data,tests]=/*DATA*/;
+const titles={fresh:'とんかつ・100秒後',rested:'とんかつ・400秒後',dark:'とんかつ・長めに揚げる',light:'とんかつ・短めに揚げる',lemon:'レモン飲料',stock:'MSGと食塩水',rice0:'白飯',loafF:'パンとジャム・速い',loafS:'パンとジャム・遅い',tempered:'調温チョコ',bread30:'焼きパン',kelp1:'昆布と鶏の汁',riceSalt1:'塩むすび・表面',riceSalt0:'塩むすび・混ぜ込み'};
+const fields={crisp:'衣のサクサク指標',area_mm2:'粒子面積 mm²',juice_g:'内部水分の放出 g',signal:'香気信号',adapted_proxy:'順応後の香気信号',maltose:'麦芽糖 mg/100g',salt_pct:'放出塩分 %',resistance:'噛み応え指標',spring:'弾力指標',sweet:'ショ糖による甘味',salty:'食塩による塩味',bitter:'カフェインによる苦味',sour:'クエン酸による酸味',umami:'添加MSGによるうま味',euc:'うま味等価濃度 g/100g',C:'食塊温度 ℃'};
+const reasons={scripted:'指定時間',first_chew:'一噛み目',size:'粒子の大きさ',moisture:'水分',crust:'衣の破断'};
+const $=id=>document.getElementById(id),time=$('time'),ids=['a','b'];
+let timer=null, pair, end;
+const fmt=v=>v==null?'—':Number(v.toPrecision(4));
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 再生'}
+function select(){
+ stop();
+ pair=ids.map(i=>data[$(i).value]);
+ end=Math.max(...pair.map(a=>a.at(-1).sec));time.max=end;time.value=Math.min(end,+time.value);
+ $('sweep').innerHTML=[0,.25,.5,1].map(g=>'<tr><td>'+g+'</td>'+ids.map(i=>{
+ const r=tests.find(x=>x.trial===$(i).value&&+x.gain===g);
+ return '<td>'+(r.stage==='auto'?'自動 ':'上限 ')+r.seconds+'秒</td>'}).join('')+'</tr>').join('');
+ draw();
+}
+function draw(){
+ const t=+time.value;$('now').textContent=t+' 秒';
+ const points=pair.map((a,i)=>{
+ const p=t>a.at(-1).sec?{}:a.findLast(r=>r.sec<=t);
+ const z=a.find(r=>r.stage==='auto'||r.stage==='limit');
+ const message=p.stage==='chew'?p.blocked.split('|').map(k=>reasons[k]).join('・'):(p.stage==='after'?'余韻':p.stage?'咀嚼終了':'記録終了');
+ $('s'+ids[i]).textContent=(z.stage==='auto'?'自動終了 ':'上限到達 ')+z.sec+'秒 ／ '+message;return p});
+ $('plots').innerHTML=Object.entries(fields).filter(([k])=>pair.some(a=>a.some(r=>r[k]))).map(([k,title])=>{
+ const vals=pair.flatMap(a=>a.map(r=>r[k]??0)),hi=Math.max(...vals,k==='area_mm2'?2.2:0),lo=Math.min(0,...vals);
+ const X=x=>55+335*x/end,Y=y=>135-112*(y-lo)/(hi-lo);
+ let path='<svg viewBox="0 0 410 160" role="img" aria-label="'+title+'"><g fill="#54645c" font-size="11">';
+ for(let v of [lo,(lo+hi)/2,hi])path+='<text x="50" y="'+(Y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text><path stroke="#deded5" d="M55 '+Y(v)+'H390"/>';
+ for(let x of [0,end/2,end])path+='<text x="'+X(x)+'" y="154" text-anchor="middle">'+x+'s</text>';
+ path+='</g><path stroke="#999" d="M'+X(t)+' 12V135"/>';
+ if(k==='area_mm2')path+='<path stroke="#534d47" stroke-dasharray="2 3" d="M55 '+Y(2.2)+'H390"/>';
+ pair.forEach((a,i)=>{
+ const color=i?'#ae481e':'#026b64',p=points[i];
+ const line=a.map((r,j)=>r[k]==null?'':(j&&a[j-1][k]!=null?'L':'M')+X(r.sec)+' '+Y(r[k])).join(' ');
+ path+='<path d="'+line+'" stroke="'+color+'" fill="none" stroke-width="2.4" stroke-dasharray="'+(i?'6 4':'none')+'"/>';
+ if(p[k]!=null)path+='<circle cx="'+X(p.sec)+'" cy="'+Y(p[k])+'" r="4" fill="'+color+'"/>'});
+ return '<article><h2>'+title+'</h2><b class="a">A　'+fmt(points[0][k])+'</b>　<b class="b">B　'+fmt(points[1][k])+'</b>'+path+'</svg></article>'}).join('');
+}
+ids.forEach((i,j)=>{$(i).innerHTML=Object.keys(data).map(k=>'<option value="'+k+'">'+titles[k]+'</option>').join('');$(i).value=j?'rested':'fresh';$(i).onchange=select});
+time.oninput=draw;$('play').onclick=()=>{if(timer)return stop();if(+time.value>=end)time.value=0;$('play').textContent='停止';timer=setInterval(()=>{time.value=Math.min(end,+time.value+.25);draw();if(+time.value>=end)stop()},250)};
+select();
+</script></html>

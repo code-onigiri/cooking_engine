@@ -6,4 +6,4 @@ trap 'rm -rf "$tmp"' EXIT
 { cat Forge24.java
   for f in legacy/Dairy17.java Kitchen20.java legacy/Emulsion16.java Mechanics19.java Bubble18.java; do sed '/^import /d;s/^public class/class/' "$f"; done
 } > "$tmp/Forge24.java"
-java -Dlab.detail="${LAB_DETAIL:-false}" -Xms128m -Xmx128m -XX:ActiveProcessorCount=1 "$tmp/Forge24.java" "$@"
+java -Dlab.fracture="${LAB_FRACTURE:-0.5}" -Dlab.detail="${LAB_DETAIL:-false}" -Xms128m -Xmx128m -XX:ActiveProcessorCount=1 "$tmp/Forge24.java" "$@"

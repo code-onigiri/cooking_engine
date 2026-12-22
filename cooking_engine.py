@@ -1,4 +1,4 @@
-"""Cooking Engine 2.5. Python sensory layer, optional Forge physics input."""
+"""Cooking Engine 2.6. Python sensory layer, optional Forge physics input."""
 import argparse
 import csv
 import io
@@ -39,9 +39,11 @@ def receptors(r):
     out['suppression_possible']=int(mm['sweet']>0 and any(mm[k]>0 for k in ('salty','sour','bitter')))
     return out
 
-def physics(path):
+def physics(path, fracture=0.5):
+    if not 0 <= fracture <= 2:
+        raise ValueError('fracture must be between 0 and 2')
     p=subprocess.run(['sh','forge24.sh',str(Path(path).resolve())],
-        cwd=ROOT/'physics',env=dict(os.environ,LAB_DETAIL='true'),
+        cwd=ROOT/'physics',env=dict(os.environ,LAB_DETAIL='true',LAB_FRACTURE=str(fracture)),
         stdout=subprocess.PIPE,text=True,check=True)
     return p.stdout
 
@@ -84,11 +86,15 @@ def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1.):
         assert abs(nose+remaining+vent-py)<1e-8
         signal=nose+r['lim']+r['cit']+r['hex']
         adapt+=(signal-adapt)*(-math.expm1(-dt/8))
-        ready=(initial>0 and n>=1 and area<=2.2 and wet>=.08 and r['crisp']<.15)
+        blocked=[name for name,fail in (
+            ('scripted',initial<=0), ('first_chew',n<1),
+            ('size',area>2.2), ('moisture',wet<.08), ('crust',r['crisp']>=.15)
+        ) if fail]
+        ready=not blocked
         # Liquids, frozen foods and chocolate keep scripted ending.
         end=ready or r is rows[-1]
         stage=('auto' if ready else 'limit') if end else 'chew'
-        base=dict(sec=t,stage=stage,chews=n,C=r['C'],crisp=r['crisp'],juice_g=juice,
+        base=dict(sec=t,stage=stage,area_mm2=area,wet=wet,blocked='|'.join(blocked),chews=n,C=r['C'],crisp=r['crisp'],juice_g=juice,
                   resistance=resistance,spring=spring,py_proxy=nose,signal=signal,
                   adapted_proxy=signal/(1+adapt),maltose=r['maltose_mg100'],
                   salt_pct=r['salt_pct'],euc=r['euc_g100'],**receptors(r))
@@ -119,8 +125,11 @@ def main():
     p.add_argument('-o',type=Path,default=Path('results.csv'))
     p.add_argument('--half-life',type=float,default=6)
     p.add_argument('--partition',type=float,default=3)
+    p.add_argument('--fracture',type=float,help='crust sensitivity 0..2 (.mouth only)')
     a=p.parse_args()
-    text=physics(a.source) if a.source.suffix=='.mouth' else a.source.read_text()
+    if a.fracture is not None and a.source.suffix!='.mouth':
+        p.error('--fracture requires a .mouth file for physics recalculation')
+    text=physics(a.source, .5 if a.fracture is None else a.fracture) if a.source.suffix=='.mouth' else a.source.read_text()
     result=list(simulate(text,half_life=a.half_life,partition=a.partition))
     with a.o.open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=result[0]);w.writeheader();w.writerows(result)
