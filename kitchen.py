@@ -145,6 +145,8 @@ def parse(text):
                 if any(s[0]!='whip' and not (s[0]=='add' and s[1]=='cream' and s[3]==10) for s in trial):
                     raise ValueError('whip は10℃の生クリーム単独に対応します')
                 trial.append(('whip',number(sec,1,3599),0,0))
+            case ['dynamics',mode,lift,bite] if trial.auto406 and trial and trial[-1][0]=='add' and mode in ('steam','pan'):
+                trial.append(('dynamics409',number(lift,0,100),number(bite,.01,200),mode))
             case [kind, mm, temp, *items] if kind in ('wrap','coat','pour') and trial.auto406:
                 if not any(x[0]=='layer' for x in trial) or not items:
                     raise ValueError('先に中身を layer で指定してください')
@@ -300,6 +302,8 @@ def compile_trials(trials, pieces=False):
                 mode='meat37' if main in ('pork','beef','chicken') else 'flow37'
                 yield f'{mode} {target} {trial.layers} {main}'
                 yield f'layer407 {target} {op}'
+            elif op=='dynamics409':
+                yield f'dynamics409 {c} {a} {b}'
             elif op in ('wrap408','coat408','pour408'):
                 yield f'{op} {a} {b}'
             elif op=='restack':
@@ -356,6 +360,11 @@ def split_output(raw):
             snapshots[-1]['parts'][-1]['thermal']['trace'].append(list(map(float,line.split(',')[1:])))
         elif line.startswith('#family406,'):
             snapshots[-1]['parts'][-1]['family'],snapshots[-1]['parts'][-1]['condensed_mg']=map(int,line.split(',')[1:])
+        elif line.startswith('#phase409,'):
+            _,token,*terms=line.split(',')
+            snapshots[-1].setdefault('pockets',{})[token]=dict(zip(
+                'melt gas_mg volume_ml latent_J initial_mg retained_mg leaked_mg limit_kPa lift_N bite_N pieces'.split(),
+                map(float,terms),strict=True))
         elif line.startswith('#order408,'):
             snapshots[-1]['stack_order']=line.split(',')[1:]
         elif line.startswith('#surface408,'):
@@ -606,6 +615,7 @@ def audit_phase(phase):
     if any(actual[k]!=mg for k,mg in phase['input_mg'].items()):
         raise RuntimeError('成分ごとの収支が一致しません')
     pan=phase['pan']
+    stored+=sum(x['latent_J'] for x in phase.get('pockets',{}).values())
     pan['projection_error_J']=stored-pan['stored_J']
     if not abs(pan['projection_error_J'])<.001:
         raise RuntimeError('温度分布から求めた熱量が一致しません')
@@ -800,6 +810,10 @@ def run(text, pieces=False, compact=False):
                     if result.get('surfaces') and not trial.broth:
                         from oral408 import eat
                         result['structured_meal']=eat(result)
+                        for action,lift,force,_ in trial:
+                            if action=='dynamics409':
+                                from oral409 import eat as dynamic_eat
+                                result['oral409']=dynamic_eat(result,lift,force)
                 else:
                     result['bite'] = list(engine.release(rows))
                 if pieces:

@@ -241,6 +241,8 @@ public class Forge24 {
     String lastFace;
     double otherPatch=20;
     String layerId;
+    long aspicWater,aspicProtein;
+    double locked409;
     Engine.Link407 above,below;
     int placed=-1;
     int family=-1;
@@ -335,7 +337,7 @@ public class Forge24 {
         if(mass()==0)return;
         Cell a=shell,b=core;
         Water36 water36=thermal instanceof Material32 m36?m36.water:null;
-        boolean in=below==null&&bath!=null&&bath!=this&&bath.mass()>0;
+        boolean in=!e.steam409&&below==null&&bath!=null&&bath!=this&&bath.mass()>0;
         Cell l=in?bath.shell:null;
         double size=max(.1,mm),fac=active(),g=mass()*.001;
         double phi=pores()/(pores()+g/1.14);
@@ -386,10 +388,10 @@ public class Forge24 {
         if(!e.panMode)a.t+=(temp-a.t)*rate(dt*heat*g/max(.1,a.cap()));
         evaporate(e);
         if(mm>0){
-            if(thermal instanceof Material32 layers&&layers.face!=null)
+            if(!e.steam409&&thermal instanceof Material32 layers&&layers.face!=null)
                 layers.contact(this,bath.shell,dt,stir);
             if(water36!=null){
-                if(below==null)water36.step(this,bath.shell,dt,e.load36);
+                if(!e.steam409&&below==null)water36.step(this,bath.shell,dt,e.load36);
                 else water36.prepare(dt,e.load36);
             }
             if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
@@ -503,6 +505,10 @@ public class Forge24 {
         for(int i=0;i<K;i++){
             cumulative+=v[i];long x=i==K-1?left:(round(batchMg*cumulative/100)+index)/parts-(mg-left);
             left-=x;input[i]+=x;
+            if(key.equals("aspic")||key.equals("stock409")){
+                if(i==W)b.aspicWater+=x;
+                if(i==P)b.aspicProtein+=x;
+            }
             long shell=mm==0?x:round(.3*x);
             for(Cell c:new Cell[]{b.shell,b.core}){
                 long amount=c==b.shell?shell:x-shell;
@@ -697,6 +703,7 @@ public class Forge24 {
     double storedJ(){
         double result=0;
         for(Body b:all.values())result+=enthalpy(b.shell)+enthalpy(b.core);
+        if(dynamic409)for(Surface408 x:surfaces)result+=x.latent();
         return result;
     }
     double balance(){
@@ -782,6 +789,7 @@ static class Rings404 {
             double q=(a.t-b.t)*reduced*rate(h*k/reduced);
             a.heat(-q);b.heat(q);joules+=q;
             double x=max(0,a.q[W]-a.bound()-a.ice),y=max(0,b.q[W]-b.bound()-b.ice);
+            x*=1-lower.locked409;y*=1-upper.locked409;
             double da=max(1,a.mass()-a.q[W]),db=max(1,b.mass()-b.q[W]);
             carry+=(x*db-y*da)/(da+db)*rate(h*contact*(.008+.022*strength));
             long request=(long)carry;carry-=request;
@@ -800,6 +808,15 @@ static class Rings404 {
         }
     }
     // Two skins share one seam. Pressure is a stress proxy, not a gas inventory.
+    boolean dynamic409,steam409;
+    double lift409,bite409;
+    static double melt409(double t){
+        // Integrated triangular DSC peak. Peak and support from porcine gelatin.
+        if(t<=28)return 0;
+        if(t>=37)return 1;
+        if(t<31.9)return (t-28)*(t-28)/(9*3.9);
+        return 1-(37-t)*(37-t)/(9*5.1);
+    }
     final ArrayList<Surface408> surfaces=new ArrayList<>();
     final class Surface408 {
         final String kind;
@@ -808,6 +825,33 @@ static class Rings404 {
         double cover,kPa,peak,drip,wick,saltCarry,sugarCarry;
         long leaked,absorbed;
         boolean broken;
+        double melted,gas,tagLost,tagLeak,previousW=-1,limit409,volume;
+        double latent(){return melted*inner.aspicProtein*.012+gas*2.26;}
+        double retained(){return min(inner.q(W),max(0,inner.aspicWater-tagLost));}
+        void track(){
+            double w=inner.q(W);
+            if(previousW>w){
+                double tag=max(0,inner.aspicWater-tagLost);
+                double held=tag*(1-melted);
+                tagLost+=min(tag,max(tag-w,(previousW-w)*max(0,tag-held)/max(1,previousW-held)));
+            }
+            previousW=w;
+        }
+        void phase(double h){
+            track();
+            double old=latent(),t=inner.core.t;
+            melted=inner.aspicProtein==0?(inner.aspicWater>0?1:0):max(melted,melt409(t));
+            inner.locked409=clamp01(retained()*(1-melted)/max(1,inner.q(W)));
+            // Free headspace in mL. Vapor remains a subset of the filling water.
+            volume=inner.mass()*.00008*(1+kPa/100);
+            double eq=pressure(t)*100*volume/(.4615*(273.15+t));
+            gas=min(inner.q(W),gas+((broken?0:eq*cover*seal)-gas)*rate(3*h));
+            inner.shell.heat(old-latent());
+        }
+        void report409(){
+            double w=retained();
+            System.out.println("#phase409,"+inner.layerId+","+melted+","+gas+","+volume+","+latent()+","+inner.aspicWater+","+w+","+tagLeak+","+limit409+","+lift409+","+bite409+","+pieces);
+        }
         Surface408(String op,double tight,double count){
             pieces=count;
             kind=op;seal=tight;outer=top407;inner=outer.below.lower;
@@ -854,19 +898,32 @@ static class Rings404 {
             }
             if(!kind.equals("wrap408"))return;
             if(cover==0)broken=true;
+            if(dynamic409)phase(h);
             double t=inner.core.t;
             double target=max(0,pressure(t)-pressure(20))*100*seal*cover*.28;
+            if(dynamic409&&volume>0)
+                target=max(0,gas*.4615*(273.15+t)/volume-100*pressure(20))*.28;
             kPa+=((broken?0:target)-kPa)*rate(h*(broken?3:.4));
             peak=max(peak,kPa);
             double radius=sqrt(inner.mass()/inner.mm/PI/pieces);
             double limit=2*outer.mm*(105+155*min(a.gel,base.shell.gel))*(.15+.85*seal*seal)/radius;
+            limit409=limit;
             if(kPa>limit)broken=true;
             double gap=broken?.85:1-cover*seal;
             drip+=max(0,b.q[W]-b.bound()-b.ice)*rate(h*.052*gap*(1+kPa/15));
-            leaked+=liquid(b,bath.shell,(long)drip);drip-=floor(drip);
+            double held=dynamic409?retained()*(1-melted):0;
+            long request=(long)min(drip,max(0,inner.q(W)-held-gas));
+            double fraction=dynamic409?max(0,retained()-held)/max(1,inner.q(W)-held):0;
+            long drained=liquid(b,bath.shell,request);
+            leaked+=drained;drip-=floor(drip);
+            if(dynamic409){
+                tagLeak+=fraction*drained;tagLost+=fraction*drained;
+                previousW=inner.q(W);
+            }
         }
         void report(){
             refresh();
+            if(dynamic409&&kind.equals("wrap408"))report409();
             System.out.println("#surface408,"+kind+","+outer.layerId+","+inner.layerId+","+cover+","+kPa+","+peak+","+broken+","+leaked+","+absorbed+","+seal);
         }
     }
@@ -979,7 +1036,7 @@ static class Rings404 {
         for(Body b:groups)total+=weight(b);
         for(Body b:groups){
             Cell a=b.shell;
-            if(b.above!=null||a.mass()==0||a.t>=dew||cloudMg<1||enthalpy<=cp[W]*dew)continue;
+            if((steam409?b.below!=null&&b.above!=null:b.above!=null)||a.mass()==0||a.t>=dew||cloudMg<1||enthalpy<=cp[W]*dew)continue;
             double area=weight(b)*min(.001,area29/total);
             double request=b.dewCarry+5500*area*h*max(0,partial-pressure(a.t));
             b.dewCarry=request-floor(request);
@@ -1129,6 +1186,10 @@ static class Rings404 {
                 area=b.contactArea;exposed=b.airArea;
                 b.contactIntegral+=area*h;
             }
+            if(steam409&&b!=groups[0]){
+                area=0;b.localT=groups[0].shell.t;
+                exposed=0;
+            }
             b.contactDuty=projected>0?area/projected:0;
             touch402+=area*h;open402+=exposed*h;airborne402+=lifted*h;
             b.turnRate=renew?hz402*fraction402*movable:0;
@@ -1175,7 +1236,7 @@ static class Rings404 {
         }
         if(meal40)bath.syncOil();
         if(plume){
-            double tau=.35*(1+lambda)/(1+stir+hz402*fraction402);
+            double tau=(steam409?18:.35)*(1+lambda)/(1+stir+hz402*fraction402);
             double emitted=vapor-priorVapor;
             if(rings!=null){
                 // Two gas volumes: interstitial air and the ventilated layer above.
@@ -1200,6 +1261,7 @@ static class Rings404 {
             peakCloud=max(peakCloud,cloudMg);
         }
         if(renew)turns+=hz402*fraction402*h;
+        if(dynamic409)for(Surface408 x:surfaces)if(x.kind.equals("wrap408"))x.track();
         reverse=!reverse;panMode=false;
         clock+=h;
         if(panT>=145)surfaceHot+=h;
@@ -1254,6 +1316,10 @@ static class Rings404 {
                 Body b=body(p[1]);
                 require(b.thermal instanceof Material32);
                 ((Material32)b.thermal).split(b,p[2]);
+            }
+            case "dynamics409"->{
+                dynamic409=true;steam409=p[1].equals("steam");
+                lift409=num(p,2);bite409=num(p,3);
             }
             case "wrap408","coat408","pour408"->surfaces.add(new Surface408(p[0],num(p,1),num(p,2)));
             case "layer407"->stack407(p[1],p[2].equals("under"));

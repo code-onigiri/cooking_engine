@@ -75,6 +75,7 @@ def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1., liquid_s
         wet=(r['saliva_g']+juice)/first['food_g']
         if liquid_share is not None:
             wet+=available_water
+        wet+=r.get("access_water",0.)
         area=r['area_mm2']
         # Fraction of original structure still offering resistance.
         resistance=(area/initial if initial else 0)*(1-r['soft'])*math.exp(-wet)
@@ -94,6 +95,8 @@ def release(rows, half_life=6., partition=3., residue=.08, yield_mg=1., liquid_s
         ) if fail]
         if liquid_share==1:
             blocked=['sip'] if t<1 else []
+        if r.get("mechanically_closed"):
+            blocked.append("wrapper")
         ready=not blocked
         # Liquids, frozen foods and chocolate keep scripted ending.
         end=ready or r is rows[-1]

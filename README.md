@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α8
+# cooking_engine v4.0 α9
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α9　蒸気・煮こごり・破断と一口ごとの官能応答
+
+[研究ノートと入力例](research409.md) ・ [比較画面](compare409.html) ・ [18条件](results409.csv) ・ [311口](meals409.csv) ・ [感度分析](sensitivity409.csv) 。dynamics で有効化。
 
 ## v4.0 α8　被覆・浸透・破断と食事
 

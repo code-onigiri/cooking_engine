@@ -8,7 +8,7 @@ import kitchen as k
 
 class Inputs(unittest.TestCase):
     def test_ledger(self):
-        self.assertEqual(len(k.FOODS), 2593)
+        self.assertEqual(len(k.FOODS), 2595)
         for key, r in k.FOODS.items():
             parts = [float(r[x]) for x in 'water fat protein starch sugar salt other'.split()]
             self.assertGreaterEqual(min(parts), 0, key)
