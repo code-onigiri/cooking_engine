@@ -51,6 +51,10 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
         # Unwrapped foods express water from the matrix during compression.
         liquid=sum(round(parts[k]['mobile410']*q['water']) for k,q in portions.items())
         filling=meal
+    drink=skin.get('drink411',False)
+    if drink:
+        event='sip'
+        liquid=meal['water']
     free=liquid-spill['water']
     mass=sum(meal.values())
     temp=heat/cap
@@ -66,7 +70,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     for i in range(1201):
         t=i/10
         n=t*hz
-        force=bite*sin(pi*(n%1))**2
+        force=0 if drink else bite*sin(pi*(n%1))**2
         if i:
             if rupture is None and force>=strength:
                 rupture=t
@@ -75,7 +79,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
             if rupture is not None:
                 open_area=min(1,open_area+.1*(1.8+5*force/limit))
             # Aperture and compression govern emptying. No prescribed burst time.
-            delta=(free-escaped)*(1-exp(-.1*open_area*(1.4+8*force/limit)))
+            delta=(free-escaped) if drink else (free-escaped)*(1-exp(-.1*open_area*(1.4+8*force/limit)))
             escaped+=delta
             if delta>peak:
                 peak=delta
@@ -107,10 +111,11 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
             access_water=escaped/mass,mechanically_closed=bool(phase and rupture is None)))
         history.append(dict(sec=t,force_N=round(force,3),open=round(open_area,4),
             released_mg=round(escaped,3),saliva_mg=saliva,maltose_mg=sugar,starch_used_mg=used))
+        if drink and i>=10:break
         if n>=1 and rows[-1]['area_mm2']<=2.2 and rows[-1]['crisp']<.15 and (not phase or rupture is not None) and (saliva+escaped)/mass+.12*meal['water']/mass>=.08:
             break
     samples=[]
-    for h,s in zip(history,engine.release(rows,liquid_share=free/mass,available_water=.12*meal['water']/mass)):
+    for h,s in zip(history,engine.release(rows,liquid_share=1 if drink else free/mass,available_water=.12*meal['water']/mass)):
         if s['stage']=='after':
             break
         samples.append(dict(h,**{k:s[k] for k in ('C','salt_pct','salty','signal','resistance','stage')}))
@@ -130,12 +135,13 @@ def eat(r,lift,bite):
     parts={p['token']:p for p in r['parts']}
     food=r['meal']['food_mg']
     stock={t:{k:p['shell_mg'][k]+p['core_mg'][k] for k in food} for t,p in parts.items()}
-    pan=stock.pop('main',{})
+    pan={} if r.get('_drink411') else stock.pop('main',{})
     total=Counter(pan)
     bites=[]
     below={l['upper']:l['lower'] for l in r['links'] if l['active']}
     order=r['stack_order']
     flakes=Counter()
+    detached=[]
     for surface in r['surfaces']:
         if surface['kind']!='coat408':
             continue
@@ -148,6 +154,7 @@ def eat(r,lift,bite):
         loss=round(sum(stock[t].values())*patch)
         if loss:
             removed=portion(stock[t],loss)
+            detached.append((t,removed))
             flakes.update(removed)
             for k,n in removed.items():
                 stock[t][k]-=n
@@ -181,9 +188,12 @@ def eat(r,lift,bite):
             b=process(parts,q,skin,inner,phase,surface,lift,bite,serving)
             total.update(b['food_mg'])
             total.update(b['spill_mg'])
+            if r.get('_service411'):b.update(portions411=q,inner411=inner)
             bites.append(b)
         if juice:
             raise ValueError('unallocated pocket water')
     if total!=Counter(food):
         raise ValueError('serving imbalance')
-    return dict(bites=bites,pan_mg=pan,flakes_mg=flakes)
+    answer=dict(bites=bites,pan_mg=pan,flakes_mg=flakes)
+    if r.get('_service411'):answer['detached411']=detached
+    return answer

@@ -20,11 +20,13 @@ public class Forge24 {
  static double rate(double x){return -expm1(-max(0,x));}
  static void require(boolean ok){if(!ok)throw new IllegalArgumentException("invalid operation");}
  static final class Cell {
+    Matter411.Stock origin;
     final double[] taste=new double[8];
     void diffuseTaste(Cell dst,double f){
         double sum=q[W]+dst.q[W];if(sum==0)return;
         for(int j=0;j<8;j++){
             double d=(taste[j]*dst.q[W]-dst.taste[j]*q[W])/sum*f;
+            if(j<3)Matter411.exchange(origin,dst.origin,7+j,d,taste[j],dst.taste[j]);
             taste[j]-=d;dst.taste[j]+=d;
         }
     }
@@ -170,6 +172,11 @@ public class Forge24 {
     long m=min(a.q[k],max(0,qty));if(m==0)return 0;
     if(k==S)b.gel+=(a.gel-b.gel)*m/(b.q[S]+m);
     if(k==P)b.den+=(a.den-b.den)*m/(b.q[P]+m);
+    if(a.origin!=null){
+        if(b.origin==null)b.origin=new Matter411.Stock();
+        a.origin.move(b.origin,k,m,a.q[k]);
+        if(k==W)for(int j=7;j<10;j++)a.origin.marker(b.origin,j,(double)m/a.q[k]);
+    }
     a.subset(b,k,(double)m/a.q[k]);b.add(k,m,a.t);a.q[k]-=m;return m;
  }
  static void portion(Cell a,Cell b,double f){
@@ -184,6 +191,8 @@ public class Forge24 {
  }
  static final class Body {
     Thermal30 thermal;
+    double saltQuota411;
+    Matter411.Stock notes411;
     final double[] notes=new double[7]; // last four are relative spice markers
     // A thin representative crust within the shell. Relative strength and fracture proxies.
     double crust,crustAw=1,crustWater=1,damage22,previousLoss;
@@ -325,6 +334,7 @@ public class Forge24 {
         if(m<=0)return;
         shell.heat(-2.26*m);
         e.vaporJ+=m*(2.26+cp[W]*shell.t);
+        if(e.tracker!=null)shell.origin.move(e.tracker.cloud,W,m,shell.q[W]);
         shell.q[W]-=m;e.vapor+=m;evaporated+=m;
     }
     void evaporate(Engine e){
@@ -362,6 +372,7 @@ public class Forge24 {
                 for(int j=0;j<notes.length;j++){
                     double d=(notes[j]*bath.mass()-bath.notes[j]*mass())/(mass()+bath.mass())*flow;
                     if(water36!=null&&water36.flow!=null)d=Flow37.exchange(this,bath,j,flow);
+                    if(j>=3)Matter411.exchange(notes411,bath.notes411,7+j,d,notes[j],bath.notes[j]);
                     notes[j]-=d;bath.notes[j]+=d;
                 }
             }
@@ -369,6 +380,7 @@ public class Forge24 {
                 double flow=rate(dt*.009*fac*(1+stir));
                 for(int j=0;j<notes.length;j++){
                     double d=Flow37.exchange(this,bath,j,flow);
+                    if(j>=3)Matter411.exchange(notes411,bath.notes411,7+j,d,notes[j],bath.notes[j]);
                     notes[j]-=d;bath.notes[j]+=d;
                 }
             }
@@ -461,17 +473,61 @@ public class Forge24 {
         double baseRate=.0015*clamp01((a.t-30)/70);
         double keep=exp(-dt*baseRate);
         for(int j=0;j<notes.length;j++){
+            double before411=notes[j];
             if(j==4&&notes[j]>0&&e.panMode&&e.area29>0){
                 // Clove proxy: relative pure eugenol pressure. Clamp to fitted interval.
                 double k=max(351.6,min(526.7,a.t+273.15));
                 double ratio=pow(10,2463.351*(1/(373.15-42.226)-1/(k-42.226)));
                 notes[j]*=exp(-dt*baseRate*ratio);
             }else notes[j]*=keep;
+            if(j>=3&&notes411!=null&&before411>0)
+                notes411.marker(e.tracker.out,7+j,1-notes[j]/before411);
         }
         aroma*=exp(-dt*.0015*clamp01((a.t-30)/70));
     }
  }
  static final class Engine {
+    Matter411 tracker;
+    boolean calibrated411;
+    long drySalt411;
+    double seasoningCarry411;
+    // Only dry NaCl explicitly added to the pan. A wet bath uses Flow37 instead.
+    void season411(Body[] groups,double stir,double h){
+        Cell pan=groups[0].shell;
+        if(pan.q[W]>0){drySalt411=0;seasoningCarry411=0;return;}
+        drySalt411=min(drySalt411,pan.q[N]);
+        if(drySalt411==0||steam409)return;
+        double area=0;
+        for(int i=1;i<groups.length;i++)area+=groups[i].contactArea;
+        if(area<=0)return;
+        double renewal=stir+hz402*fraction402;
+        seasoningCarry411+=drySalt411*rate(h*(.012+.15*renewal)*min(1,area/area29));
+        long target=min(drySalt411,(long)seasoningCarry411);
+        seasoningCarry411-=floor(seasoningCarry411);
+        if(target==0)return;
+        long pending=target;
+        for(int i=1;i<groups.length;i++){
+            Body b=groups[i];
+            b.saltQuota411+=target*b.contactArea/area;
+            long whole=min(pending,(long)max(0,floor(b.saltQuota411)));
+            deposit411(b,pan,whole);
+            pending-=whole;
+        }
+        while(pending-->0){
+            Body best=null;
+            for(int i=1;i<groups.length;i++){
+                Body b=groups[i];
+                if(b.contactArea>0&&(best==null||b.saltQuota411>best.saltQuota411))best=b;
+            }
+            deposit411(best,pan,1);
+        }
+    }
+    void deposit411(Body b,Cell pan,long n){
+        b.saltQuota411-=n;
+        Cell c=b.shell;
+        long room=max(0,(long)(.36*max(0,c.q[W]-c.bound()-c.ice))-c.q[N]);
+        drySalt411-=move(pan,c,N,min(room,n));
+    }
     int mask; boolean clean=true;
     Map<String,Body> all=new LinkedHashMap<>();
     long[] input=new long[K];long vapor;
@@ -500,6 +556,15 @@ public class Forge24 {
             case "jp17063"->3;case "jp17062"->4;case "jp17067"->5;
             case "jp17077","jp06238"->6;default->-1;
         };
+        if(calibrated411&&id.equals("main")&&key.equals("salt")&&b.shell.q[W]==0)drySalt411+=mg;
+        if(tracker!=null){
+            if(index==0)tracker.id=(++tracker.serial)+"@"+key;
+            if(b.notes411==null)b.notes411=new Matter411.Stock();
+            if(spice>=0){
+                b.notes411.add(tracker.id,7+spice,mg/1000.);
+                tracker.input.add(tracker.id,7+spice,mg/1000.);
+            }
+        }
         if(spice>=0)b.notes[spice]+=mg/1000.;
         double cumulative=0;
         for(int i=0;i<K;i++){
@@ -516,6 +581,14 @@ public class Forge24 {
                 if(i==P&&amount>0)c.den*=c.q[P]/(double)(c.q[P]+amount);
                 if(i==S&&amount>0)c.gel+=(v[7]-c.gel)*amount/(c.q[i]+amount);
                 double[] v24=tasteDB.get(key);
+                if(tracker!=null){
+                    if(c.origin==null)c.origin=new Matter411.Stock();
+                    c.origin.add(tracker.id,i,amount);tracker.input.add(tracker.id,i,amount);
+                    if(v24!=null)for(int j=0;j<3;j++){
+                        c.origin.add(tracker.id,7+j,v24[j]*amount);
+                        tracker.input.add(tracker.id,7+j,v24[j]*amount);
+                    }
+                }
                 if(v24!=null)for(int j=0;j<8;j++)c.taste[j]+=v24[j]*amount;
                 freshJ+=amount*(cp[i]*t+(i==S?.009*v[7]:0));
                 c.add(i,amount,t);if(tag>=0)c.tr[tag]+=amount;
@@ -1043,6 +1116,7 @@ static class Rings404 {
             long n=(long)min(min(request,cloudMg),a.cap()*(dew-a.t)/(enthalpy-cp[W]*dew));
             if(n<=0)continue;
             double q=n*enthalpy;
+            if(tracker!=null)tracker.cloud.move(a.origin,W,n,(long)tracker.cloud.total(W));
             a.add(W,n,0);a.heat(q);
             cloudMg-=n;vapor-=n;gasEnergy-=q;vaporJ-=q;
             returned+=n;returnedJ+=q;b.condensate+=n;
@@ -1227,6 +1301,7 @@ static class Rings404 {
         if(rings!=null)rings.finish(panT);
         panMode=true;
         Body bath=groups[0];
+        if(calibrated411)season411(groups,stir,h);
         bath.step(this,null,panT,stir,h);
         for(int i=1;i<groups.length;i++){
             Body item=groups[reverse?groups.length-i:i];
@@ -1251,6 +1326,10 @@ static class Rings404 {
             }
             cloudMg=min(area29*.02*598000,(cloudMg+min(0,emitted))*exp(-h/tau)+max(0,emitted));
             escaped=vapor-trapped-cloudMg;
+            if(tracker!=null){
+                long live=(long)tracker.cloud.total(W);
+                tracker.cloud.move(tracker.out,W,max(0,live-round(trapped+cloudMg)),live);
+            }
             if(auto406){
                 long generated=vapor-priorVapor;
                 emitted406+=generated;
@@ -1326,6 +1405,12 @@ static class Rings404 {
             case "restack407"->restack407();
             case "flip407"->flip407();
             case "peel407"->shear407(num(p,1));
+            case "calibrate411"->calibrated411=true;
+            case "trace411"->{
+                require(auto406);tracker=new Matter411();
+                Body main=body("main");
+                main.notes411=new Matter411.Stock();main.shell.origin=new Matter411.Stock();
+            }
             case "auto406"->{require(spatial);auto406=true;}
             case "scatter406"->{
                 int n=Integer.parseInt(p[6]);
@@ -1373,6 +1458,10 @@ static class Rings404 {
                 require(area29>0&&b.mm>0&&b.thermal==null);
                 b.thermal=!p[0].equals("couple31")?new Material32(b,Integer.parseInt(p[2])):new PanLayers31(b,Integer.parseInt(p[2]));
                 if(b.thermal instanceof Material32 m){
+                    if(calibrated411&&p.length>3){
+                        m.sugar411=true;
+                        m.pork411=p[3].equals("pork");
+                    }
                     m.axis=p[0].equals("plane35")?1:p[0].equals("normal35")?2:0;
                     if(p[0].endsWith("36")||p[0].endsWith("37")){
                         m.water=new Water36(m,b,p[0].equals("muscle36")||p[0].equals("meat37"));
@@ -1541,6 +1630,7 @@ static class Rings404 {
     if(whole)System.out.println("#step,"+e.vapor);
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
+        if(e.tracker!=null)e.tracker.write(e);
         if(!e.surfaces.isEmpty()){
             StringJoiner order=new StringJoiner(",");
             for(Body b:e.order407)order.add(b.layerId);
@@ -1939,7 +2029,13 @@ static class Rings404 {
             }
         }
     }
-    if(args.length>0&&args[0].equals("bench410"))bench410();
+    if(args.length==1&&args[0].equals("reference411")){
+        for(double t:new double[]{8,25,35}){
+            double base=9.2e-10*exp(.018*(t-20));
+            System.out.println(t+","+base+","+Material32.salt411(t,base)+","+(.7*base)+","+Material32.sucrose411(t,base));
+        }
+    }
+    else if(args.length>0&&args[0].equals("bench410"))bench410();
     else if(args.length>0&&args[0].equals("bench405"))benchPan(405);
     else if(args.length>0&&args[0].equals("phasebench"))benchPhases();
     else if(args.length>0&&args[0].equals("bench31"))benchPan(31);

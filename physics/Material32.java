@@ -8,6 +8,17 @@ class Material32 extends PanLayers31 {
     // radius is the reference path (also the whole path after splitting).
     boolean flowMode(){return water!=null&&water.flow!=null;}
     Water36 water;
+    boolean pork411,sugar411;
+    // Static brined loin at 8 C. Fade the low-temperature prior by 20 C.
+    static double salt411(double t,double base){
+        return base+(1.8e-10-base)*Forge24.clamp01((20-t)/12);
+    }
+    // Aqueous sucrose, rotating disk study. Cap extrapolation, preserve matrix factor.
+    static double sucrose411(double t,double base){
+        double temp=max(5,min(40,t))+273.15;
+        double aqueous=5e-10*exp(36300/8.314462618*(1/298.15-1/temp));
+        return aqueous*base/(9.2e-10*exp(.018*(min(100,t)-20)));
+    }
     boolean deform;
     final long initialMg;
     int axis; // 1 fibers in pan plane, 2 fibers along thickness
@@ -77,6 +88,7 @@ class Material32 extends PanLayers31 {
         if(m<=0)return;
         a.heat(-2.26*m);
         e.vaporJ+=m*(2.26+Forge24.cp[0]*a.t);
+        if(e.tracker!=null)a.origin.move(e.tracker.cloud,0,m,a.q[0]);
         a.q[0]-=m;e.vapor+=m;vaporMg+=m;
     }
     void contact(Forge24.Body b,Forge24.Cell bath,double dt,double stir){
@@ -196,11 +208,13 @@ class Material32 extends PanLayers31 {
         // The normalized relaxation time also depends on both cell volumes.
         double dose=D*dt*(1/volume[i-1]+1/volume[i])/(path()*dx);
         if(wa>0&&wb>0){
-            double saltDose=dose;
+            double mean=.5*(a.t+b.t);
+            double saltDose=pork411?dose*salt411(mean,D)/D:dose;
+            double sugarDose=sugar411?dose*sucrose411(mean,D)/D:.7*dose;
             if(flowMode()&&water.flow.A>0)
                 saltDose*=Flow37.rootD(water.flow.A,water.flow.E,.5*(a.t+b.t))/D;
             flux(i,0,5,(a.q[5]*wb-b.q[5]*wa)/sum*Forge24.rate(saltDose));
-            flux(i,1,4,(a.dissolved()*wb-b.dissolved()*wa)/sum*Forge24.rate(.7*dose));
+            flux(i,1,4,(a.dissolved()*wb-b.dissolved()*wa)/sum*Forge24.rate(sugarDose));
             a.diffuseTaste(b,Forge24.rate(dose));
         }
         double u=volume[i-1],v=volume[i];

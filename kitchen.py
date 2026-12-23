@@ -228,7 +228,7 @@ def thickness(key):
         food['origin'][:2], 0) if key.startswith('jp') else 0
 
 
-def compile_trials(trials, pieces=False):
+def compile_trials(trials, pieces=False, trace411=False, calibrated411=False):
     for i, trial in enumerate(trials):
         yield f'@run{i}'
         structured = pieces or trial.pan is not None or trial.grid is not None
@@ -248,6 +248,8 @@ def compile_trials(trials, pieces=False):
             yield 'spatial405'
         if trial.auto406:
             yield 'auto406'
+            if trace411:yield 'trace411'
+            if calibrated411:yield 'calibrate411'
         count = 0
         spare=32-sum(x[0] in ('layer','under') for x in trial)-sum(op=='add' and bool(thickness(key) or key=='kelp') for op,key,_,_ in trial)
         available = {}
@@ -351,6 +353,9 @@ def split_output(raw):
     for line in raw.splitlines():
         if line.startswith('#step,'):
             snapshots.append(dict(vapor_mg=int(line.split(',')[1]), parts=[]))
+        elif line.startswith('#stock411,'):
+            _,node,origin,*values=line.split(',')
+            snapshots[-1].setdefault('stocks411',{}).setdefault(node,{})[origin]=list(map(int,values[:7]))+list(map(float,values[7:]))
         elif line.startswith('#thermal,'):
             values = list(map(float, line.split(',')[1:]))
             keys = 'dimension layers diameter_mm density cp conductivity alpha_mm2_s energy_J drift_J t90_s'.split()
@@ -640,12 +645,15 @@ def yield_diagnostic(part,grid,stages):
         th['bag_loss_pct']=14.500000310606*base+7.200000093752823*slope
 
 
-def run(text, pieces=False, compact=False):
+def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=False):
     trials = parse(text)
-    trials = [compact_pan(t) if compact or t.layers else t for t in trials]
+    if (trace411 or calibrated411) and any(not t.auto406 or not t.meal40 or t.broth for t in trials):
+        raise ValueError('trace411 requires auto meal without broth filtering')
+    if not trace411:
+        trials = [compact_pan(t) if compact or t.layers else t for t in trials]
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'lab.mouth'
-        path.write_text('\n'.join(compile_trials(trials, pieces)))
+        path.write_text('\n'.join(compile_trials(trials, pieces, trace411, calibrated411)))
         groups, snapshots = split_output(engine.physics(path, kitchen=True))
     requested = pieces
     for i, trial in enumerate(trials):
@@ -891,3 +899,35 @@ def serve_batch(plans):
     from service410 import sensory
     sensory(plates)
     return plates
+
+
+def trace_batch(plans,*,calibrated=True):
+    """(script, shape, thickness variation, service phases[, gel setting temperature])."""
+    from inventory411 import Graph,java_bolus
+    from service410 import serve,sensory
+    plans=list(plans)
+    scripts=list(dict.fromkeys(p[0] for p in plans))
+    if not scripts:return []
+    text='\n---\n'.join(scripts)
+    cache={}
+    i=0
+    for r in run(text,trace411=True,calibrated411=calibrated):
+        graph=Graph(r)
+        if 'meal' in r:
+            cache[scripts[i]]=r
+            i+=1
+    answers=[]
+    for s,shape,variation,stages,*setting in plans:
+        if len(setting)>1 or setting and not 0<=setting[0]<=35:raise ValueError('setting temperature')
+        r=cache[s]
+        graph=Graph(r)
+        cooked=graph.nodes
+        plate=serve(r,parse(s)[0],stages,shape,variation,graph=graph,
+                    setting=setting[0] if setting else 20.56 if calibrated else 22.)
+        plate.update(graph=graph,cooked=cooked)
+        answers.append(plate)
+    if any(not x['meal']['bites'] for x in answers):
+        raise ValueError('no plated solids: main is reserved for cooking medium')
+    sensory(answers)
+    java_bolus(answers)
+    return answers

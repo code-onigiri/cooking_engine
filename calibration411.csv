@@ -1,0 +1,7 @@
+name,unit,prior,updated,reference,role,prior_abs_pct,new_abs_pct
+NaCl pork 8 C,m2/s,7.412764777236013e-10,1.8e-10,1.8e-10,anchor,311.8203,0.0
+sucrose 25 C rotating disk,m2/s,7.046482387061556e-10,5e-10,5e-10,anchor,40.9296,0.0
+sucrose 25 C infinite dilution,m2/s,7.046482387061556e-10,5e-10,5.233e-10,comparison,34.6547,4.4525
+sucrose 25 C 150 mM,m2/s,7.046482387061556e-10,5e-10,4.846e-10,comparison,45.4082,3.1779
+eugenol 25 C,Pa,,3.01,3.01,anchor,,0.0
+gelatin 100 C 2 h,C,22,20.56,20.56,anchor,7.0039,0.0

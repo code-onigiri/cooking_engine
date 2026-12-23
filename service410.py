@@ -5,7 +5,7 @@ from math import cos, exp, pi, isfinite
 from meal40 import portion
 from oral409 import CP, eat
 
-SHAPES={'flat':(0.,0.),'pouch':(.08,.18),'roll':(.04,.35),'stuffed':(.02,.08),'hollow':(.32,.22)}
+SHAPES={'broth':(0.,0.),'flat':(0.,0.),'pouch':(.08,.18),'roll':(.04,.35),'stuffed':(.02,.08),'hollow':(.32,.22)}
 
 
 def melt(t):
@@ -30,14 +30,20 @@ def split(q,amount):
 
 
 class Node:
-    def __init__(self,p,ingredients,pocket,shape,variation,face):
+    def __init__(self,p,ingredients,pocket,shape,variation,face,stock=None,setting=22.):
         from kitchen import FOODS
         self.p=p
         self.id=p['token']
         self.mass=Counter(p['shell_mg'])+Counter(p['core_mg'])
         self.pocket=pocket
+        self.setting=setting
+        self.stock=stock
+        self.quota={k:Counter() for k in ("water","fat","vapor")}
         self.liquid={}
         for c in ('water','fat'):
+            if stock is not None:
+                self.liquid[c]=stock[c]
+                continue
             weights=Counter()
             for k,g in ingredients:
                 weights[source(k)]+=round(float(FOODS[k][c])*10*g)
@@ -80,7 +86,7 @@ class Node:
         t=self.mean()
         if self.gelatin:
             old=self.melt
-            if t<22:self.melt*=exp(-dt*(22-t)/2700)
+            if t<self.setting:self.melt*=exp(-dt*(self.setting-t)/2700)
             else:self.melt=max(old,melt(t))
             self.shift((old-self.melt)*self.gelatin*.012)
         if any(self.exposure):
@@ -91,7 +97,10 @@ class Node:
             self.carry-=int(self.carry)
             if n:
                 self.mass['water']-=n
-                self.evaporated.update(split(self.liquid['water'],n))
+                if self.stock is None:self.evaporated.update(split(self.liquid['water'],n))
+                else:
+                    from inventory411 import apportion
+                    self.evaporated.update(apportion(self.liquid['water'],n,self.quota['vapor']))
                 external-=n*(2.26+.00418*self.mean())
                 self.shift(-2.26*n)
             dry_heat=max(0,min(1,(t-90)/35))*(1-humidity)
@@ -106,7 +115,7 @@ class Node:
         water=self.liquid['water']
         fat=self.liquid['fat']
         hot=max(0,min(1,(self.mean()-12)/28))
-        return {k:round(n*({'aspic':self.melt,'stock':1.,'sauce':.8,'meat':.09*self.p['core_den'],'other':.025}.get(k,0)))
+        return {k:round(n*({'aspic':self.melt,'stock':1.,'sauce':.8,'meat':.09*self.p['core_den'],'other':.025}.get(source(k.split('@')[1]) if '@' in k else k,0)))
                 for k,n in water.items()}|{'fat':round(sum(fat.values())*hot*.3)}
 
     def apply(self):
@@ -117,6 +126,11 @@ class Node:
             p['shell_mg'][c]=round(self.mass[c]*.3)
             p['core_mg'][c]=self.mass[c]-p['shell_mg'][c]
             p[c+'_mg']=self.mass[c]
+        if self.stock is not None:
+            for c in ('salt','sugar'):
+                p['shell_mg'][c]=round(.3*self.mass[c])
+                p['core_mg'][c]=self.mass[c]-p['shell_mg'][c]
+                p[c+'_mg']=self.mass[c]
         p['mass_mg']=sum(self.mass.values())
         p['shell_C']=p['core_C']=p['core_mean_C']=self.mean()
         p['matrix']['crisp']=self.crisp
@@ -149,7 +163,13 @@ def contact(a,b,dt,carry):
         available=src.liquid[c] if c=='fat' else Counter({k:v for k,v in free.items() if k!='fat'})
         n=min(abs(n),sum(available.values()),free['fat'] if c=='fat' else src.mass[c])
         if not n:continue
-        moved=split(available,n)
+        if src.stock is not None and c=='water':
+            from inventory411 import TASTE
+            src.stock.markers(dst.stock,TASTE,n/src.mass[c])
+        if src.stock is not None:
+            from inventory411 import apportion
+            moved=apportion(available,n,src.quota[c])
+        else:moved=split(available,n)
         if c=='water':src.liquid[c].subtract(moved)
         dst.liquid[c].update(moved)
         delta=(src.mean()-dst.mean())*n*CP[c]/1000
@@ -158,20 +178,41 @@ def contact(a,b,dt,carry):
         dst.shift(delta)
 
 
-def serve(result,trial,stages,shape='pouch',variation=0.):
+    if a.stock is not None:
+        from inventory411 import diffuse
+        diffuse(a,b,dt,carry)
+
+
+def serve(result,trial,stages,shape='pouch',variation=0.,*,graph=None,setting=22.):
     if shape not in SHAPES or not 0<=variation<=.85:raise ValueError('geometry')
-    if not result.get('surfaces'):
+    if graph is None and shape=='broth':raise ValueError('broth requires trace_batch')
+    if graph is None and not result.get('surfaces'):
         raise ValueError('serve410 requires a layered dish with wrap, coat or pour')
     r=deepcopy(result)
-    _,lift,bite,_=next(x for x in trial if x[0]=='dynamics409')
+    _,lift,bite,_=next((x for x in trial if x[0]=='dynamics409'),('',3,26,''))
+    if graph is not None:
+        graph.plate()
+        r['_service411']=True
+        r['_drink411']=shape=='broth'
+        r.setdefault('links',[])
+        r.setdefault('surfaces',[])
+        r.setdefault('stack_order',[])
     nodes={}
     for p in r['parts']:
         t=p['token']
-        if t=='main':continue
-        ingredients=trial[int(t[1:])][3]
+        if t=='main':
+            if shape!='broth' or not p['mass_mg']:continue
+            if p['water_mg']<.5*p['mass_mg']:raise ValueError('broth mode requires an aqueous medium')
+            p['mm']=8
+            p['drink411']=True
+            nodes[t]=Node(p,[],None,shape,0,True,graph.nodes[t],setting)
+            continue
+        op,k,g,items=trial[int(t[1:].split('_')[0])]
+        ingredients=items if op in ('layer','under') else [(k,g)]
         face=sum(l['active'] and t in (l['upper'],l['lower']) for l in r['links'])<2
-        nodes[t]=Node(p,ingredients,r.get('pockets',{}).get(t),shape,variation,face)
-    edges=[(nodes[l['lower']],nodes[l['upper']],Counter()) for l in r['links'] if l['active']]
+        nodes[t]=Node(p,ingredients,r.get('pockets',{}).get(t),shape,variation,face,None if graph is None else graph.nodes[t],setting)
+    interfaces=graph.interfaces if graph else [(l['lower'],l['upper']) for l in r['links'] if l['active']]
+    edges=[(nodes[a],nodes[b],Counter()) for a,b in interfaces]
     initial=sum(x.energy() for x in nodes.values())
     external=0.
     def sources():
@@ -184,7 +225,12 @@ def serve(result,trial,stages,shape='pouch',variation=0.):
             raise ValueError('invalid holding conditions')
         for step in range(seconds):
             for a,b,c in edges:contact(a,b,1,c)
-            for x in nodes.values():external+=x.update(1,env,humidity)
+            for x in nodes.values():
+                external+=x.update(1,env,humidity)
+                if graph and any(x.exposure) and x.stock['clove']:
+                    from inventory411 import eugenol_pa
+                    factor=eugenol_pa(x.mean())/eugenol_pa(100)
+                    x.stock.markers(graph.nodes['plate_vapor'],['clove'],1-exp(-.0015*factor))
         history.append({t:dict(C=x.mean(),low=min(x.temp),high=max(x.temp),melt=x.melt,crisp=x.crisp,
                             free=x.mobile(),water=dict(x.liquid['water']),fat=dict(x.liquid['fat']),
                             vapor=dict(x.evaporated)) for t,x in nodes.items()})
@@ -193,6 +239,7 @@ def serve(result,trial,stages,shape='pouch',variation=0.):
     for x in nodes.values():
         x.apply()
         vapor+=sum(x.evaporated.values())
+        if graph is not None:graph.nodes['plate_vapor']['water'].update(x.evaporated)
     error=sum(x.energy() for x in nodes.values())-initial-external
     if not isfinite(error) or abs(error)>.001:raise ValueError(('heat',error))
     r['meal']['food_mg']['water']-=vapor
@@ -202,7 +249,10 @@ def serve(result,trial,stages,shape='pouch',variation=0.):
             s['kPa']=max(0,(10**(4.6543-1435.264/(min(99.85,x.mean())+208.302))-.0234)*28*s['seal']*s['cover'])
             if s['broken']:s['kPa']=0
             nodes[s['outer']].p['mm']=min(nodes[s['outer']].depth)
+    if graph is not None:graph.audit()
     meal=eat(r,lift,bite)
+    if graph is not None:
+        meal['reactions411']=graph.finish(meal)
     return dict(history=history,meal=meal,evaporated_mg=vapor,energy_error_J=error)
 
 
