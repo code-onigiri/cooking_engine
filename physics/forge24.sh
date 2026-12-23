@@ -4,6 +4,6 @@ cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 { cat Forge24.java
-  for f in Tissue413.java Reaction412.java Matter411.java Thermal30.java PanLayers31.java Material32.java Water36.java Flow37.java legacy/Dairy17.java Kitchen20.java legacy/Emulsion16.java Mechanics19.java Bubble18.java; do sed '/^import /d;s/^public class/class/' "$f"; done
+  for f in Extract414.java Tissue413.java Reaction412.java Matter411.java Thermal30.java PanLayers31.java Material32.java Water36.java Flow37.java legacy/Dairy17.java Kitchen20.java legacy/Emulsion16.java Mechanics19.java Bubble18.java; do sed '/^import /d;s/^public class/class/' "$f"; done
 } > "$tmp/Forge24.java"
 java -XX:-UsePerfData -Xlog:all=warning:stderr -Dlab.fracture="${LAB_FRACTURE:-0.5}" -Dlab.detail="${LAB_DETAIL:-false}" -Xms128m -Xmx128m -XX:ActiveProcessorCount=1 "$tmp/Forge24.java" "$@"

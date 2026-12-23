@@ -54,6 +54,10 @@ class Node:
             self.liquid[c]=split(weights,n-known)
             if known:self.liquid[c]['aspic']=known
         self.gelatin=sum(g*66.7 for k,g in ingredients if k=='aspic')
+        self.imported=stock is not None and any(k.startswith('src414_') for k in stock['water'])
+        if self.imported:
+            self.gelatin=sum(v for k,v in stock['protein'].items() if k.startswith('src414_'))
+            self.setting=21.8
         self.melt=pocket['melt'] if pocket and self.gelatin else 1.
         self.temp=[sum(sum(CP[c]*v for c,v in p[zone+'_mg'].items())*p[temp]
                        for zone,temp in [('shell','shell_C'),('core','core_mean_C')])/(1000*self.cap())]*8
@@ -87,7 +91,7 @@ class Node:
         if self.gelatin:
             old=self.melt
             if t<self.setting:self.melt*=exp(-dt*(self.setting-t)/2700)
-            else:self.melt=max(old,melt(t))
+            else:self.melt=max(old,melt(t+(2.43 if self.imported else 0)))
             self.shift((old-self.melt)*self.gelatin*.012)
         if any(self.exposure):
             dry=max(1,sum(self.mass.values())-self.mass['water'])
@@ -139,6 +143,7 @@ class Node:
             p['mobile412']={o:n for o,n in self.mobile().items() if o!='fat'}
         if self.pocket:
             q=self.pocket
+            if self.imported:q['liquid414']=self.melt
             q['gas_mg']=0
             q['retained_mg']=sum(self.mobile().values())-self.mobile()['fat']
             q['melt']=1.

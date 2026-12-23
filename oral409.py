@@ -43,6 +43,8 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     if spill['water']:
         for k in ('salt','sugar'):
             spill[k]=round(filling[k]*spill['water']/max(1,filling['water']))
+        if parts[inner].get('mobile_protein414'):
+            spill['protein']=round(parts[inner]['mobile_protein414']*spill['water']/max(1,liquid))
         for k,n in spill.items():
             meal[k]-=n
             heat-=n*CP[k]*min(50,.3*parts[inner]['shell_C']+.7*parts[inner]['core_C'])
@@ -199,12 +201,17 @@ def eat(r,lift,bite):
             if spatial:
                 view={k:dict(parts[k]) for k in chain}
                 for k,rows in local.items():
+                    if k==inner:
+                        view[k]['mobile_protein414']=spatial.queue[k][-1].amount('protein') and sum(
+                            v for o,v in spatial.queue[k][-1]['protein'].items() if o.startswith('src414_'))*phase.get('liquid414',1.)
                     view[k]["mobile410"]=mobile[k]/max(1,q[k]["water"])
                     for field,index,weight in [('shell_gel',2,'starch'),('brown',3,None)]:
                         w=[v[weight] if weight else sum(v.values()) for _,v in rows]
                         if sum(w):view[k][field]=sum(m*spatial.rx[n][index] for m,(n,v) in zip(w,rows))/sum(w)
             b=process(view,q,skin,inner,phase,surface,lift,bite,serving)
-            if spatial:b.update(cells412=local,states412=states)
+            if spatial:
+                states['gelatin414']-=b['spill_mg']['protein']
+                b.update(cells412=local,states412=states)
             total.update(b['food_mg'])
             total.update(b['spill_mg'])
             if r.get('_service411'):b.update(portions411=q,inner411=inner)

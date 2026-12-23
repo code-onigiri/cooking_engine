@@ -105,12 +105,13 @@ class Spatial(Graph):
                 # Brisket reference, proxy for generic beef only.
                 raw=sum(self.raw[k][o] for k in MASS)
                 collagen+=min(n,round(raw*.0125*n/max(1,self.raw['protein'][o])))
-        muscle=s.amount('protein')-collagen
+        broth=sum(v for o,v in s['protein'].items() if o.startswith('src414_'))
+        muscle=s.amount('protein')-collagen-broth
         cooked=round(muscle*den)
         soluble=round(collagen*sol)
         starch=s.amount('starch')
         paste=round(starch*gel)
-        return Counter(native=muscle-cooked,denatured=cooked,collagen=collagen-soluble,
+        return Counter(gelatin414=broth,native=muscle-cooked,denatured=cooked,collagen=collagen-soluble,
                        soluble_proxy=soluble,granular=starch-paste,gelled=paste)
 
     def start(self,parts):
@@ -120,6 +121,7 @@ class Spatial(Graph):
             for a in path[:-1]:
                 self.states[a]=self.partition(a)
                 self.initial_states.update(self.states[a])
+        self.spilled_states=Counter()
         self.last_state=Counter()
         self.ready=deepcopy(self.cells)
         self.queue=defaultdict(list)
@@ -143,14 +145,20 @@ class Spatial(Graph):
             if not v:continue
             s=self.cells[a]
             q=portion({k:s.amount(k) for k in MASS},v)
+            before=sum(v for o,v in dst['protein'].items() if o.startswith('src414_'))
+            s.send(dst,q)
+            gelatin=sum(v for o,v in dst['protein'].items() if o.startswith('src414_'))-before
+            if gelatin:
+                self.states[a]['gelatin414']-=gelatin
+                self.last_state['gelatin414']+=gelatin
             for key,fields in [('protein',('native','denatured','collagen','soluble_proxy')),
                                ('starch',('granular','gelled'))]:
-                if q[key]:
+                n_take=q[key]-(gelatin if key=="protein" else 0)
+                if n_take:
                     state=self.states[a]
-                    transfer=portion({x:state[x] for x in fields},q[key])
+                    transfer=portion({x:state[x] for x in fields},n_take)
                     state.subtract(transfer)
                     self.last_state.update(transfer)
-            s.send(dst,q)
             details.append((a,q))
         marker=self.cells[self.layers[t][-1]]
         total=sum(amounts.values())
@@ -185,7 +193,13 @@ class Spatial(Graph):
             # Preserve the carrier markers and dissolved solids, then replace
             # the water split by the subset that could actually escape.
             before=lost['water'].copy()
-            part.send(lost,spill)
+            if spill['protein']:
+                gel=portion({o:v for o,v in part['protein'].items() if o.startswith('src414_')},spill['protein'])
+                part['protein'].subtract(gel)
+                lost['protein'].update(gel)
+                self.spilled_states['gelatin414']+=spill['protein']
+                self.eaten_states['gelatin414']-=spill['protein']
+            part.send(lost,{k:v for k,v in spill.items() if k!='protein'})
             for o in list(lost['water']):
                 part['water'][o]+=lost['water'][o]-before[o]
             lost['water']=before
@@ -196,7 +210,7 @@ class Spatial(Graph):
     def finish(self,meal):
         out=super().finish(meal)
         residual=sum(self.states.values(),Counter())
-        if self.initial_states!=self.eaten_states+self.flake_states+residual:
+        if self.initial_states!=self.eaten_states+self.flake_states+self.spilled_states+residual:
             raise ValueError('chemical state imbalance')
         if any(self.queue.values()):raise ValueError('unserved')
         for t,path in self.layers.items():

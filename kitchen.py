@@ -228,8 +228,13 @@ def thickness(key):
         food['origin'][:2], 0) if key.startswith('jp') else 0
 
 
-def compile_trials(trials, pieces=False, trace411=False, calibrated411=False, tissue413=False):
+def compile_trials(trials, pieces=False, trace411=False, calibrated411=False, tissue413=False,carry414=None):
+    if carry414 is not None and (len(carry414)!=len(trials) or not trace411):
+        raise ValueError('one broth per traced run')
     for i, trial in enumerate(trials):
+        broth=None if carry414 is None else carry414[i]
+        if broth is not None and sum(k=='aspic' for op,_,_,items in trial if op in ('layer','under') for k,g in items)!=1:
+            raise ValueError('expected one aspic slot')
         yield f'@run{i}'
         if tissue413:yield 'tissue413'
         structured = pieces or trial.pan is not None or trial.grid is not None
@@ -300,7 +305,10 @@ def compile_trials(trials, pieces=False, trace411=False, calibrated411=False, ti
                     raise ValueError('固体は32群までです')
                 target=f'p{j}'
                 for key,g in c:
-                    yield f'add {target} {key} {g} {a} {b}'
+                    if key=='aspic' and broth is not None:
+                        yield from broth.commands(target,a,g)
+                    else:
+                        yield f'add {target} {key} {g} {a} {b}'
                 main=max(c,key=lambda x:x[1])[0]
                 mode='meat37' if main in ('pork','beef','chicken') else 'flow37'
                 yield f'{mode} {target} {trial.layers} {main}'
@@ -653,7 +661,7 @@ def yield_diagnostic(part,grid,stages):
         th['bag_loss_pct']=14.500000310606*base+7.200000093752823*slope
 
 
-def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=False, tissue413=False):
+def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=False, tissue413=False,carry414=None):
     trials = parse(text)
     if (trace411 or calibrated411) and any(not t.auto406 or not t.meal40 or t.broth for t in trials):
         raise ValueError('trace411 requires auto meal without broth filtering')
@@ -661,7 +669,7 @@ def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=Fals
         trials = [compact_pan(t) if compact or t.layers else t for t in trials]
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'lab.mouth'
-        path.write_text('\n'.join(compile_trials(trials, pieces, trace411, calibrated411,tissue413)))
+        path.write_text('\n'.join(compile_trials(trials, pieces, trace411, calibrated411,tissue413,carry414)))
         groups, snapshots = split_output(engine.physics(path, kitchen=True))
     requested = pieces
     for i, trial in enumerate(trials):
@@ -909,25 +917,26 @@ def serve_batch(plans):
     return plates
 
 
-def trace_batch(plans,*,calibrated=True,side=None,enzyme=0.,tissue413=False):
+def trace_batch(plans,*,calibrated=True,side=None,enzyme=0.,tissue413=False,carry414=None):
     """(script, shape, thickness variation, service phases[, gel setting temperature])."""
+    if carry414 is not None and side is None:raise ValueError('broth requires spatial serving')
     from inventory411 import Graph,java_bolus
     from service410 import serve,sensory
     plans=list(plans)
-    scripts=list(dict.fromkeys(p[0] for p in plans))
+    scripts=list(dict.fromkeys(p[0] for p in plans)) if carry414 is None else [p[0] for p in plans]
     if not scripts:return []
     text='\n---\n'.join(scripts)
     cache={}
     i=0
-    for r in run(text,trace411=True,calibrated411=calibrated,tissue413=tissue413):
+    for r in run(text,trace411=True,calibrated411=calibrated,tissue413=tissue413,carry414=carry414):
         graph=Graph(r)
         if 'meal' in r:
-            cache[scripts[i]]=r
+            cache[scripts[i] if carry414 is None else i]=r
             i+=1
     answers=[]
-    for s,shape,variation,stages,*setting in plans:
+    for j,(s,shape,variation,stages,*setting) in enumerate(plans):
         if len(setting)>1 or setting and not 0<=setting[0]<=35:raise ValueError('setting temperature')
-        r=cache[s]
+        r=cache[s if carry414 is None else j]
         if side is None:
             if enzyme:raise ValueError('enzyme requires spatial mode')
             graph=Graph(r)

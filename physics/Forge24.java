@@ -254,6 +254,7 @@ public class Forge24 {
     double otherPatch=20;
     String layerId;
     long aspicWater,aspicProtein;
+    double liquid414=-1;
     double locked409;
     Engine.Link407 above,below;
     int placed=-1;
@@ -544,8 +545,26 @@ public class Forge24 {
     void add(String id,String key,double grams,double mm,double t){
         addPart(id,key,grams,mm,t,0,1);
     }
+    long[] carry414;
+    String source414;
+    void import414(String[] p){
+        require(tracker!=null&&p.length==13&&p[2].matches("[a-zA-Z0-9_]+"));
+        long[] q=new long[K];
+        long mg=0;
+        for(int i=0;i<K;i++){
+            q[i]=Long.parseLong(p[6+i]);require(q[i]>=0&&q[i]<=100000000);
+            mg+=q[i];
+        }
+        require(mg>0&&mg<=100000000);
+        double liquid=num(p,5);
+        require(liquid>=0&&liquid<=1);
+        carry414=q;source414=p[2]+"@aspic";
+        try{add(p[1],"aspic",mg/1000.,num(p,3),num(p,4));}
+        finally{carry414=null;source414=null;}
+        body(p[1]).liquid414=liquid;
+    }
     void addPart(String id,String key,double grams,double mm,double t,int index,int parts){
-        require(grams>=.01&&grams<=100000&&t>=0&&t<=300);
+        require((grams>=.01||carry414!=null)&&grams<=100000&&t>=0&&t<=300);
         double[] v=Objects.requireNonNull(library.get(key),key);
         mask|=switch(key){case "water"->1;case "salt"->2;case "msg"->4;case "skim"->8;case "sugar"->16;case "vanilla"->32;case "cocoa"->64;case "cocoaButter"->256;default->128;};
         int tag=switch(key){case "msg"->0;case "sugar"->1;case "vanilla"->2;case "citric"->3;case "caffeine"->4;default->-1;};
@@ -561,7 +580,7 @@ public class Forge24 {
         };
         if(calibrated411&&id.equals("main")&&key.equals("salt")&&b.shell.q[W]==0)drySalt411+=mg;
         if(tracker!=null){
-            if(index==0)tracker.id=(++tracker.serial)+"@"+key;
+            if(index==0)tracker.id=carry414!=null?source414:(++tracker.serial)+"@"+key;
             if(b.notes411==null)b.notes411=new Matter411.Stock();
             if(spice>=0){
                 b.notes411.add(tracker.id,7+spice,mg/1000.);
@@ -572,6 +591,7 @@ public class Forge24 {
         double cumulative=0;
         for(int i=0;i<K;i++){
             cumulative+=v[i];long x=i==K-1?left:(round(batchMg*cumulative/100)+index)/parts-(mg-left);
+            if(carry414!=null)x=carry414[i];
             left-=x;input[i]+=x;
             if(key.equals("aspic")||key.equals("stock409")){
                 if(i==W)b.aspicWater+=x;
@@ -916,7 +936,7 @@ static class Rings404 {
         void phase(double h){
             track();
             double old=latent(),t=inner.core.t;
-            melted=inner.aspicProtein==0?(inner.aspicWater>0?1:0):max(melted,melt409(t));
+            melted=inner.aspicProtein==0?(inner.aspicWater>0?1:0):max(melted,melt409(t+(inner.liquid414>=0?2.43:0)));
             inner.locked409=clamp01(retained()*(1-melted)/max(1,inner.q(W)));
             // Free headspace in mL. Vapor remains a subset of the filling water.
             volume=inner.mass()*.00008*(1+kPa/100);
@@ -931,6 +951,7 @@ static class Rings404 {
         Surface408(String op,double tight,double count){
             pieces=count;
             kind=op;seal=tight;outer=top407;inner=outer.below.lower;
+            if(inner.liquid414>=0){melted=inner.liquid414;if(dynamic409)freshJ+=latent();}
             base=kind.equals("pour408")?null:bottom407;
             refresh();
         }
@@ -1498,6 +1519,7 @@ static class Rings404 {
             case "fry"->fry(p[1],p[2],num(p,3),num(p,4),num(p,5),dt);
             case "dress"->dress(p[1],p[2],num(p,3));
             case "oven"->oven(p[1],num(p,2),num(p,3),dt);
+            case "carry414"->import414(p);
             case "add"->add(p[1],p[2],num(p,3),num(p,4),num(p,5));
             case "move"->{
                 Body a=body(p[1]),b=all.containsKey(p[2])?body(p[2]):create(p[2],a.mm);
@@ -2004,6 +2026,7 @@ static class Rings404 {
     }
  }
  public static void main(String[] args)throws Exception{
+    if(args.length==1&&args[0].equals("--extract414")){Extract414.run();return;}
     if(args.length==1 && args[0].equals("--retention35")){
         for(int pct=0;pct<=3;pct++)System.out.println(retentionFactor(pct));
         return;
