@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α9
+# cooking_engine v4.0 α10
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α10　由来別の水と脂、立体近似、冷却・再加熱、Java負荷測定
+
+[研究ノートと入力例](research410.md) ・ [比較画面](compare410.html) ・ [26条件](results410.csv) ・ [液体の内訳](liquids410.csv) ・ [Java負荷測定](bench410.csv) 。kitchen.serve_batch で調理後の条件を分岐できます。
 
 ## v4.0 α9　蒸気・煮こごり・破断と一口ごとの官能応答
 

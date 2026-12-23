@@ -875,3 +875,19 @@ if __name__ == '__main__':
                             print(f"  {key} 残存指標 {r[key]:.3f}")
                     print(f"  口内 {end['sec']:.1f}秒 ({end['stage']}) "
                           f"麦芽糖 {bite[0]['maltose']:.1f} → {end['maltose']:.1f} mg/100g")
+
+
+def serve_batch(plans):
+    """Cook each distinct script once. Fork detached plates for independent service paths."""
+    from service410 import serve
+    plans=list(plans)
+    scripts=list(dict.fromkeys(p[0] for p in plans))
+    if not scripts:
+        return []
+    trials=[compact_pan(t) for t in parse('\n---\n'.join(scripts))]
+    cooked=[x for x in run('\n---\n'.join(scripts)) if 'meal' in x]
+    cache=dict(zip(scripts,zip(cooked,trials,strict=True),strict=True))
+    plates=[serve(*cache[s],stages,shape,variation) for s,shape,variation,stages in plans]
+    from service410 import sensory
+    sensory(plates)
+    return plates

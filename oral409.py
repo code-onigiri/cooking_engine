@@ -47,6 +47,10 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
             meal[k]-=n
             heat-=n*CP[k]*min(50,.3*parts[inner]['shell_C']+.7*parts[inner]['core_C'])
             cap-=n*CP[k]
+    if not phase and 'mobile410' in skin:
+        # Unwrapped foods express water from the matrix during compression.
+        liquid=sum(round(parts[k]['mobile410']*q['water']) for k,q in portions.items())
+        filling=meal
     free=liquid-spill['water']
     mass=sum(meal.values())
     temp=heat/cap
@@ -117,7 +121,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     bolus['sugar']+=end['maltose_mg']
     if sum(bolus.values())!=mass+end['saliva_mg'] or min(bolus.values())<0:
         raise ValueError('bolus imbalance')
-    return dict(food_mg=meal,spill_mg=spill,bolus_mg=bolus,threshold_N=limit,
+    return dict(mobile_salt_mg=liquid_salt,food_mg=meal,spill_mg=spill,bolus_mg=bolus,threshold_N=limit,
                 event=event,rupture_s=rupture,liquid_mg=liquid,peak_mg=peak,peak_s=peak_time,
                 residual_mg=free-escaped,samples=samples)
 

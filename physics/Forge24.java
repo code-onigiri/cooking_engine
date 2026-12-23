@@ -1779,6 +1779,58 @@ static class Rings404 {
     }
  }
  static void bench29(){benchPan(29);}
+ static Engine benchmarkVessel(int version,int count){
+        Engine e=new Engine();
+        e.setup29("iron",185,1.2,26);
+        e.add("main","oil",12,0,20);e.add("main","egg",50,0,20);
+        for(int k=0;k<count;k++)e.add("p"+k,k%2==0?"rice":"chicken",
+            (k%2==0?360.:140.)/count,k%2==0?3:14,20);
+        if(version==405||version==410){
+            e.auto406=version==410;
+            e.meal40=e.retain=e.renew=e.plume=e.spatial=true;
+            e.rings=new Engine.Rings404(true,e.area29,e.panCap,185,3,.07,.78);
+            for(int k=0;k<count;k++){
+                Body b=e.body("p"+k);
+                Material32 grid=new Material32(b,16);b.thermal=grid;
+                grid.water=new Water36(grid,b,k%2==1);
+                grid.water.flow=new Flow37(grid.water,k%2==0?"rice":"chicken");
+                grid.water.prepare(0,0);
+                if(k%2==1){grid.axis=1;grid.deform=true;}
+                b.placed=k%3;b.bias=1;
+            }
+        }else if(version>=31)for(Body b:e.all.values())if(b.mm>0)b.thermal=version==32?new Material32(b,16):new PanLayers31(b,16);
+        return e;
+ }
+ // Call once per world tick with a stable vessel index. Return false on deferred ticks.
+ static boolean tick410(Engine engine,Body[] groups,long tick,int index,boolean economy,double watts,double stir){
+    if(economy&&((tick^index)&1L)!=0)return false;
+    if(economy)engine.powerTick(groups,watts,stir,.1);
+    else for(int i=0;i<2;i++)engine.powerTick(groups,watts,stir,.025);
+    return true;
+ }
+ static void bench410(){
+    int version=410;
+    System.out.println("hz,vessels,solids,pan_C,vapor_mg,p50_ms,p95_ms,p99_ms,max_ms");
+    for(int count:new int[]{2,8})
+    for(int n:new int[]{16,64,128})for(int stride:new int[]{1,2}){
+        Engine[] engines=new Engine[n];Body[][] groups=new Body[n][];
+        for(int j=0;j<n;j++){
+            engines[j]=benchmarkVessel(version,count);
+            groups[j]=engines[j].all.values().toArray(Body[]::new);
+        }
+        double[] times=new double[400];double sum=0;
+        for(int i=-200;i<400;i++){
+            long t=System.nanoTime();
+            for(int j=0;j<n;j++){
+                if(tick410(engines[j],groups[j],i+200,j,stride==2,1600,.85))sum+=engines[j].panT;
+            }
+            if(i>=0)times[i]=(System.nanoTime()-t)/1e6;
+        }
+        sink=sum;for(Engine e:engines){e.audit();require(abs(e.balance())<.001);}
+        Arrays.sort(times);
+        System.out.println((20/stride)+","+n+","+count+","+engines[0].panT+","+engines[0].vapor+","+times[199]+","+times[379]+","+times[395]+","+times[399]);
+    }
+ }
  static void benchPan(int version){
     boolean layered=version>=31;
     System.out.println("vessels,solids,p50_ms,p95_ms,p99_ms,max_ms");
@@ -1786,25 +1838,8 @@ static class Rings404 {
     for(int n:layered?new int[]{16,64}:new int[]{16,64,256}){
         Engine[] engines=new Engine[n];Body[][] groups=new Body[n][];
         for(int j=0;j<n;j++){
-            Engine e=engines[j]=new Engine();
-            e.setup29("iron",185,1.2,26);
-            e.add("main","oil",12,0,20);e.add("main","egg",50,0,20);
-            for(int k=0;k<count;k++)e.add("p"+k,k%2==0?"rice":"chicken",
-                (k%2==0?360.:140.)/count,k%2==0?3:14,20);
-            groups[j]=e.all.values().toArray(Body[]::new);
-            if(version==405){
-                e.meal40=e.retain=e.renew=e.plume=e.spatial=true;
-                e.rings=new Engine.Rings404(true,e.area29,e.panCap,185,3,.07,.78);
-                for(int k=0;k<count;k++){
-                    Body b=e.body("p"+k);
-                    Material32 grid=new Material32(b,16);b.thermal=grid;
-                    grid.water=new Water36(grid,b,k%2==1);
-                    grid.water.flow=new Flow37(grid.water,k%2==0?"rice":"chicken");
-                    grid.water.prepare(0,0);
-                    if(k%2==1){grid.axis=1;grid.deform=true;}
-                    b.placed=k%3;b.bias=1;
-                }
-            }else if(layered)for(Body b:groups[j])if(b.mm>0)b.thermal=version==32?new Material32(b,16):new PanLayers31(b,16);
+            engines[j]=benchmarkVessel(version,count);
+            groups[j]=engines[j].all.values().toArray(Body[]::new);
         }
         double[] times=new double[1000];double sum=0;
         for(int i=-500;i<1000;i++){
@@ -1904,7 +1939,8 @@ static class Rings404 {
             }
         }
     }
-    if(args.length>0&&args[0].equals("bench405"))benchPan(405);
+    if(args.length>0&&args[0].equals("bench410"))bench410();
+    else if(args.length>0&&args[0].equals("bench405"))benchPan(405);
     else if(args.length>0&&args[0].equals("phasebench"))benchPhases();
     else if(args.length>0&&args[0].equals("bench31"))benchPan(31);
     else if(args.length>0&&args[0].equals("bench32"))benchPan(32);
