@@ -353,6 +353,9 @@ def split_output(raw):
     for line in raw.splitlines():
         if line.startswith('#step,'):
             snapshots.append(dict(vapor_mg=int(line.split(',')[1]), parts=[]))
+        elif line.startswith('#rx412,'):
+            _,node,*values=line.split(',')
+            snapshots[-1].setdefault('rx412',{})[node]=list(map(float,values))
         elif line.startswith('#stock411,'):
             _,node,origin,*values=line.split(',')
             snapshots[-1].setdefault('stocks411',{}).setdefault(node,{})[origin]=list(map(int,values[:7]))+list(map(float,values[7:]))
@@ -901,7 +904,7 @@ def serve_batch(plans):
     return plates
 
 
-def trace_batch(plans,*,calibrated=True):
+def trace_batch(plans,*,calibrated=True,side=None,enzyme=0.):
     """(script, shape, thickness variation, service phases[, gel setting temperature])."""
     from inventory411 import Graph,java_bolus
     from service410 import serve,sensory
@@ -920,7 +923,12 @@ def trace_batch(plans,*,calibrated=True):
     for s,shape,variation,stages,*setting in plans:
         if len(setting)>1 or setting and not 0<=setting[0]<=35:raise ValueError('setting temperature')
         r=cache[s]
-        graph=Graph(r)
+        if side is None:
+            if enzyme:raise ValueError('enzyme requires spatial mode')
+            graph=Graph(r)
+        else:
+            from spatial412 import Spatial
+            graph=Spatial(r,side,enzyme)
         cooked=graph.nodes
         plate=serve(r,parse(s)[0],stages,shape,variation,graph=graph,
                     setting=setting[0] if setting else 20.56 if calibrated else 22.)

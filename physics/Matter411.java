@@ -74,6 +74,7 @@ class Matter411 {
         for(int j=0;j<3;j++)if(abs(c.origin.total(7+j)-c.taste[j])>1e-6)
             throw new IllegalStateException(name+" taste "+j);
         c.origin.write(name);
+        System.out.println("#rx412,"+name+","+c.t+","+c.den+","+c.gel+","+c.brown+","+c.rx.soluble()+","+c.rx.hydro+","+c.rx.bound);
     }
     void write(Forge24.Engine e){
         input.write("input");cloud.write("steam");out.write("exhaust");

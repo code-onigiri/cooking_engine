@@ -141,6 +141,7 @@ def eat(r,lift,bite):
     below={l['upper']:l['lower'] for l in r['links'] if l['active']}
     order=r['stack_order']
     flakes=Counter()
+    spatial=r.get("_spatial")
     detached=[]
     for surface in r['surfaces']:
         if surface['kind']!='coat408':
@@ -153,7 +154,7 @@ def eat(r,lift,bite):
         patch=min(.4,max(0,lift/(5+25*bond)-1)*.2)
         loss=round(sum(stock[t].values())*patch)
         if loss:
-            removed=portion(stock[t],loss)
+            removed=spatial.draw(t,loss,True) if spatial else portion(stock[t],loss)
             detached.append((t,removed))
             flakes.update(removed)
             for k,n in removed.items():
@@ -177,15 +178,33 @@ def eat(r,lift,bite):
         juice=round(max(0,phase['retained_mg']*phase['melt']-phase['gas_mg'])) if phase else 0
         for left in range(count,0,-1):
             q={}
+            local={}
+            states=Counter()
+            mobile={}
             for k in chain:
                 q[k]={c:(v+left-1)//left for c,v in stock[k].items()}
+                if spatial:
+                    q[k]=spatial.draw(k,sum(q[k].values()))
+                    states.update(spatial.last_state)
+                    mobile[k]=spatial.last_liquid.total()
+                    local[k]=spatial.draws[-1][1]
                 for c,n in q[k].items():
                     stock[k][c]-=n
             serving=min((juice+left-1)//left,q.get(inner,{}).get('water',0))
+            if spatial and phase:serving=mobile[inner]
             juice-=serving
             if not sum(sum(v.values()) for v in q.values()):
                 continue
-            b=process(parts,q,skin,inner,phase,surface,lift,bite,serving)
+            view=parts
+            if spatial:
+                view={k:dict(parts[k]) for k in chain}
+                for k,rows in local.items():
+                    view[k]["mobile410"]=mobile[k]/max(1,q[k]["water"])
+                    for field,index,weight in [('shell_gel',2,'starch'),('brown',3,None)]:
+                        w=[v[weight] if weight else sum(v.values()) for _,v in rows]
+                        if sum(w):view[k][field]=sum(m*spatial.rx[n][index] for m,(n,v) in zip(w,rows))/sum(w)
+            b=process(view,q,skin,inner,phase,surface,lift,bite,serving)
+            if spatial:b.update(cells412=local,states412=states)
             total.update(b['food_mg'])
             total.update(b['spill_mg'])
             if r.get('_service411'):b.update(portions411=q,inner411=inner)

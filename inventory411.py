@@ -118,12 +118,16 @@ class Graph:
     def finish(self,meal):
         # Apply actual layer allocations from oral409; never count the representative bite twice.
         for key,amounts in meal['detached411']:
-            self.nodes[key].send(self.nodes['flakes'],amounts)
+            if hasattr(self,'dispatch'):self.dispatch(key,self.nodes['flakes'],amounts,None)
+            else:self.nodes[key].send(self.nodes['flakes'],amounts)
         conversions=[]
         for i,b in enumerate(meal['bites'],1):
             dst=self.nodes['bite/'+str(i)]
             for t,q in b['portions411'].items():
                 spill=b['spill_mg'] if t==b['inner411'] else Counter()
+                if hasattr(self,'dispatch'):
+                    self.dispatch(t,dst,q,spill)
+                    continue
                 if spill:self.nodes[t].send(self.nodes['spill'],spill)
                 self.nodes[t].send(dst,{k:v-spill[k] for k,v in q.items()})
             if any(dst.amount(k)!=b['food_mg'][k] for k in MASS):raise ValueError('bite mismatch')

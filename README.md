@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α11
+# cooking_engine v4.0 α12
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α12　内部セルの追跡、調理反応と取り分け
+
+[研究ノート](research412.md) ・ [比較画面](compare412.html) ・ [76条件](results412.csv) ・ [1,392口](bites412.csv) ・ [実測比較](validation412.csv) 。kitchen.trace_batch の side で有効化。
 
 ## v4.0 α11　投入から一口までの由来と内部セルの共通在庫
 

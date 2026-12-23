@@ -21,6 +21,7 @@ public class Forge24 {
  static void require(boolean ok){if(!ok)throw new IllegalArgumentException("invalid operation");}
  static final class Cell {
     Matter411.Stock origin;
+    final Reaction412 rx=new Reaction412();
     final double[] taste=new double[8];
     void diffuseTaste(Cell dst,double f){
         double sum=q[W]+dst.q[W];if(sum==0)return;
@@ -164,6 +165,7 @@ public class Forge24 {
         if(q[P]>0)den+=(1-den)*setStep(t,salt,dt);
         soft+=(1-soft)*rate(.003*dt*clamp01((t-70)/25)*hydration);
         double dry=clamp01(1-q[W]/(.65*mass()+1));
+        if(origin!=null)rx.step(t,dt,gel,1-dry,q[P]>0,q[S]>0,q[U]>0);
         brown+=dt*dry*clamp01((t-108)/55)*clamp01((q[P]+q[S]+q[U]*3.)/(1+mass()*.15));
         burn+=dt*dry*max(0,t-175)/65;
     }
@@ -174,6 +176,7 @@ public class Forge24 {
     if(k==P)b.den+=(a.den-b.den)*m/(b.q[P]+m);
     if(a.origin!=null){
         if(b.origin==null)b.origin=new Matter411.Stock();
+        b.rx.mix(a.rx,k,(double)m/(b.q[k]+m));
         a.origin.move(b.origin,k,m,a.q[k]);
         if(k==W)for(int j=7;j<10;j++)a.origin.marker(b.origin,j,(double)m/a.q[k]);
     }

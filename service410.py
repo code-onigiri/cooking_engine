@@ -135,6 +135,8 @@ class Node:
         p['shell_C']=p['core_C']=p['core_mean_C']=self.mean()
         p['matrix']['crisp']=self.crisp
         p['mobile410']=(sum(self.mobile().values())-self.mobile()['fat'])/max(1,self.mass['water'])
+        if self.stock is not None:
+            p['mobile412']={o:n for o,n in self.mobile().items() if o!='fat'}
         if self.pocket:
             q=self.pocket
             q['gas_mg']=0
@@ -191,7 +193,8 @@ def serve(result,trial,stages,shape='pouch',variation=0.,*,graph=None,setting=22
     r=deepcopy(result)
     _,lift,bite,_=next((x for x in trial if x[0]=='dynamics409'),('',3,26,''))
     if graph is not None:
-        graph.plate()
+        if hasattr(graph,'prepare'):graph.prepare(r)
+        else:graph.plate()
         r['_service411']=True
         r['_drink411']=shape=='broth'
         r.setdefault('links',[])
@@ -231,6 +234,7 @@ def serve(result,trial,stages,shape='pouch',variation=0.,*,graph=None,setting=22
                     from inventory411 import eugenol_pa
                     factor=eugenol_pa(x.mean())/eugenol_pa(100)
                     x.stock.markers(graph.nodes['plate_vapor'],['clove'],1-exp(-.0015*factor))
+        if hasattr(graph,'reconcile'):graph.reconcile()
         history.append({t:dict(C=x.mean(),low=min(x.temp),high=max(x.temp),melt=x.melt,crisp=x.crisp,
                             free=x.mobile(),water=dict(x.liquid['water']),fat=dict(x.liquid['fat']),
                             vapor=dict(x.evaporated)) for t,x in nodes.items()})
@@ -250,6 +254,9 @@ def serve(result,trial,stages,shape='pouch',variation=0.,*,graph=None,setting=22
             if s['broken']:s['kPa']=0
             nodes[s['outer']].p['mm']=min(nodes[s['outer']].depth)
     if graph is not None:graph.audit()
+    if hasattr(graph,'start'):
+        graph.start(r['parts'])
+        r['_spatial']=graph
     meal=eat(r,lift,bite)
     if graph is not None:
         meal['reactions411']=graph.finish(meal)
