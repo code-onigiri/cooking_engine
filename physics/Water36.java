@@ -41,6 +41,8 @@ class Water36 {
             }
             double squeeze=(.16*z[0]+.06*z[1]+.15*z[2])
                 *Forge24.retentionFactor(100.*c.q[5]/max(1,c.mass()));
+            if(grid.tissue!=null)
+                squeeze=grid.tissue.step(i,c.t,dt)*Forge24.retentionFactor(100.*c.q[5]/max(1,c.mass()));
             double compression=.35*kPa/(10+kPa);
             double grain=min(.303*c.q[3],starchDemand*grid.volume[i]);
             double uptake=grain+(starchDemand*grid.volume[i]-grain)*c.gel;
@@ -50,6 +52,7 @@ class Water36 {
     }
     // Salt difference is a bounded osmotic proxy, not an absolute pressure.
     double interior(int i,double dose){
+        if(grid.tissue!=null)dose*=min(grid.tissue.permeability(i-1),grid.tissue.permeability(i));
         double u=grid.volume[i-1],v=grid.volume[i];
         double osm=2*(salt(grid.cells[i])-salt(grid.cells[i-1]));
         return ((excess[i-1]*v-excess[i]*u)+osm*(initial[i-1]*v+initial[i]*u)*.5)
@@ -62,6 +65,7 @@ class Water36 {
         double drive=excess[i]+osm*initial[i];
         if(drive<0 && bath.q[0]==0)return;
         double k=.002+.006*Forge24.clamp01(starchDemand/grid.initialMg)+(.018*(1-exp(-pressure/10.)))+.014*Forge24.clamp01((c.t-35)/40);
+        if(grid.tissue!=null)k*=grid.tissue.permeability(i);
         double dose=k*dt*.3/grid.volume[i];
         double request=residual[side]+drive*Forge24.rate(dose);
         long mg=(long)request;
@@ -90,6 +94,7 @@ class Water36 {
         for(int i=0;i<grid.n;i++)excess[i]=grid.cells[i].q[0]-capacity[i];
     }
     void output(){
+        if(grid.tissue!=null)grid.tissue.output(initial,grid.initialMg);
         if(flow!=null)flow.output();
         prepare(0,pressure);
         long bound=0,held=0,free=0;

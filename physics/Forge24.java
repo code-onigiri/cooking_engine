@@ -491,7 +491,7 @@ public class Forge24 {
  }
  static final class Engine {
     Matter411 tracker;
-    boolean calibrated411;
+    boolean calibrated411,tissue413;
     long drySalt411;
     double seasoningCarry411;
     // Only dry NaCl explicitly added to the pan. A wet bath uses Flow37 instead.
@@ -1387,6 +1387,7 @@ static class Rings404 {
             case "grid30"->{
                 Body b=body(p[1]);
                 b.thermal=new Thermal30(b,Integer.parseInt(p[2]),Integer.parseInt(p[3]),num(p,4));
+                if(tissue413)b.thermal.tissue(p[5],b);
             }
             case "env30"->{
                 double seconds=num(p,1);
@@ -1408,6 +1409,7 @@ static class Rings404 {
             case "restack407"->restack407();
             case "flip407"->flip407();
             case "peel407"->shear407(num(p,1));
+            case "tissue413"->tissue413=true;
             case "calibrate411"->calibrated411=true;
             case "trace411"->{
                 require(auto406);tracker=new Matter411();
@@ -1467,6 +1469,7 @@ static class Rings404 {
                     }
                     m.axis=p[0].equals("plane35")?1:p[0].equals("normal35")?2:0;
                     if(p[0].endsWith("36")||p[0].endsWith("37")){
+                        if(tissue413&&p.length>3)m.tissue(p[3],b);
                         m.water=new Water36(m,b,p[0].equals("muscle36")||p[0].equals("meat37"));
                         if(p[0].endsWith("37"))m.water.flow=new Flow37(m.water,p[3]);
                         m.water.prepare(0,load36);

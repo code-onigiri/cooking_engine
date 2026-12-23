@@ -7,6 +7,16 @@ class Thermal30 {
     final double[] t, volume, conductance, lower, upper, inverse, gel, den;
     // Diagnostic only: relaxation toward two temperature-dependent yield
     // components. No removal from the sealed vessel or the mass ledger.
+    Tissue413 tissue;
+    double[] startWater;
+    long startMass;
+    void tissue(String key,Forge24.Body b){
+        tissue=Tissue413.make(key,n);
+        if(tissue==null)return;
+        startMass=b.mass();
+        startWater=new double[n];
+        for(int i=0;i<n;i++)startWater[i]=volume[i]*b.q(0);
+    }
     double lowDose, highDose, slowBase, slowSlope;
     double surface, energy, elapsed, hit=-1, drift;
     final List<double[]> trace=new ArrayList<>();
@@ -78,6 +88,7 @@ class Thermal30 {
                 t[i]+=upper[i]*next;
                 next=t[i];
                 double z=t[i];
+                if(tissue!=null)tissue.step(i,z,dt);
                 if(b.q(2)>0){
                     den[i]+=(1-den[i])*Forge24.setStep(z,b.q(5)/(1.+b.q(0)),dt);
                     // Separate empirical slow response. No claim of a
@@ -126,6 +137,7 @@ class Thermal30 {
             line.append(",").append(x);
         for(double x:t)line.append(",").append(x);
         System.out.println(line);
+        if(tissue!=null&&!(this instanceof PanLayers31))tissue.output(startWater,startMass);
         if(!(this instanceof PanLayers31))System.out.println("#dose,"+lowDose+","+highDose+","+slowBase+","+slowSlope);
         for(double[] row:trace)
             System.out.println("#profile,"+row[0]+","+row[1]+","+row[2]+","+row[3]);

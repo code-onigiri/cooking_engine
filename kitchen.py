@@ -228,9 +228,10 @@ def thickness(key):
         food['origin'][:2], 0) if key.startswith('jp') else 0
 
 
-def compile_trials(trials, pieces=False, trace411=False, calibrated411=False):
+def compile_trials(trials, pieces=False, trace411=False, calibrated411=False, tissue413=False):
     for i, trial in enumerate(trials):
         yield f'@run{i}'
+        if tissue413:yield 'tissue413'
         structured = pieces or trial.pan is not None or trial.grid is not None
         if structured:
             yield 'vessel28'
@@ -290,9 +291,9 @@ def compile_trials(trials, pieces=False, trace411=False, calibrated411=False):
                         if trial.flow37:
                             mode='meat37' if mode=='muscle36' else 'flow37'
                     for token in targets if trial.cells else [target]:
-                        yield f'{mode} {token} {trial.layers}'+(f' {a}' if trial.flow37 else '')
+                        yield f'{mode} {token} {trial.layers}'+(f' {a}' if trial.flow37 or tissue413 else '')
                 if trial.grid:
-                    yield f'grid30 {target} {dim} {layers} {diameter}'
+                    yield f'grid30 {target} {dim} {layers} {diameter}'+(f' {a}' if tissue413 else '')
             elif op in ('layer','under'):
                 count+=1
                 if count>32:
@@ -428,6 +429,10 @@ def split_output(raw):
             snapshots[-1]['parts'][-1]['water36']=dict(zip(
                 'bound held free incoming outgoing kPa myosin collagen_group actin'.split(),
                 map(float,line.split(',')[1:]),strict=True))
+        elif line.startswith('#tissue413,'):
+            _,profile,mg,initial,*basis=line.split(',')
+            snapshots[-1]['parts'][-1]['tissue413']=dict(profile=profile,loss_pct=100*float(mg)/int(initial),
+                basis=[100*float(x)/int(initial) for x in basis])
         elif line.startswith('#dose,'):
             snapshots[-1]['parts'][-1]['thermal']['dose']=list(map(float,line.split(',')[1:]))
         elif line.startswith('#fiber,'):
@@ -648,7 +653,7 @@ def yield_diagnostic(part,grid,stages):
         th['bag_loss_pct']=14.500000310606*base+7.200000093752823*slope
 
 
-def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=False):
+def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=False, tissue413=False):
     trials = parse(text)
     if (trace411 or calibrated411) and any(not t.auto406 or not t.meal40 or t.broth for t in trials):
         raise ValueError('trace411 requires auto meal without broth filtering')
@@ -656,7 +661,7 @@ def run(text, pieces=False, compact=False, *, trace411=False, calibrated411=Fals
         trials = [compact_pan(t) if compact or t.layers else t for t in trials]
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'lab.mouth'
-        path.write_text('\n'.join(compile_trials(trials, pieces, trace411, calibrated411)))
+        path.write_text('\n'.join(compile_trials(trials, pieces, trace411, calibrated411,tissue413)))
         groups, snapshots = split_output(engine.physics(path, kitchen=True))
     requested = pieces
     for i, trial in enumerate(trials):
@@ -904,7 +909,7 @@ def serve_batch(plans):
     return plates
 
 
-def trace_batch(plans,*,calibrated=True,side=None,enzyme=0.):
+def trace_batch(plans,*,calibrated=True,side=None,enzyme=0.,tissue413=False):
     """(script, shape, thickness variation, service phases[, gel setting temperature])."""
     from inventory411 import Graph,java_bolus
     from service410 import serve,sensory
@@ -914,7 +919,7 @@ def trace_batch(plans,*,calibrated=True,side=None,enzyme=0.):
     text='\n---\n'.join(scripts)
     cache={}
     i=0
-    for r in run(text,trace411=True,calibrated411=calibrated):
+    for r in run(text,trace411=True,calibrated411=calibrated,tissue413=tissue413):
         graph=Graph(r)
         if 'meal' in r:
             cache[scripts[i]]=r

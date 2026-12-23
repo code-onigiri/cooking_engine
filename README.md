@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α12
+# cooking_engine v4.0 α13
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α13　組織の保水性と温度履歴
+
+[研究ノート](research413.md) ・ [比較画面](compare413.html) ・ [49条件](validation413.csv) ・ [鍋から完食まで](dishes413.csv) 。kitchen.run と kitchen.trace_batch で tissue413=True を指定。
 
 ## v4.0 α12　内部セルの追跡、調理反応と取り分け
 
