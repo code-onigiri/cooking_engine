@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α14
+# cooking_engine v4.0 α15
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α15　調理済みセルの保存と包み揚げ
+
+[研究ノート](research415.md) ・ [カレーパン比較](compare415.html) ・ [投入元別収支](origins415.csv) ・ [生地の実測比較](validation415.csv) ・ [Java負荷](bench415.csv)
 
 ## v4.0 α14　組織からの溶出、煮こごりと一口までの物質追跡
 

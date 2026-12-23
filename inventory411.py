@@ -146,7 +146,7 @@ class Graph:
             bolus['sugar']+=sugar
             if bolus!=b['bolus_mg']:raise ValueError('bolus ledger')
             conversions.append(dict(starch=starch,water=water,saliva=end['saliva_mg'],maltose=sugar))
-        if any(stock.mass() for t,stock in self.nodes.items() if t.startswith('p') and t!='plate_vapor'):
+        if not getattr(self,'partial415',False) and any(stock.mass() for t,stock in self.nodes.items() if t.startswith('p') and t!='plate_vapor'):
             raise ValueError('uneaten layers')
         self.audit()
         return conversions

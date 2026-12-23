@@ -362,6 +362,9 @@ def split_output(raw):
     for line in raw.splitlines():
         if line.startswith('#step,'):
             snapshots.append(dict(vapor_mg=int(line.split(',')[1]), parts=[]))
+        elif line.startswith('#structure415,'):
+            _,node,soft,burn=line.split(',')
+            snapshots[-1].setdefault('structure415',{})[node]=(float(soft),float(burn))
         elif line.startswith('#rx412,'):
             _,node,*values=line.split(',')
             snapshots[-1].setdefault('rx412',{})[node]=list(map(float,values))
