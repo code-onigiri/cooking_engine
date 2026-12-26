@@ -191,9 +191,9 @@ def mix(items,label):
     return s
 
 
-def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None):
+def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False):
     import hashlib
-    legacy=devices is None and resume is None and stop==-1
+    legacy=not continuation and devices is None and resume is None and stop==-1
     if type(stop)!=int or stop < -1 or stop>=0 and snapshots is None:raise ValueError('snapshot target')
     tags=[]
     lines=[]
@@ -210,7 +210,7 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
         name='bath@oil'
         while name in p.stock()['fat']:name='next_'+name
         first=len(lines)
-        lines.append(f'batch {temp} {sec} {rest} {area} {max(cut,p.opening)} {name}'+('' if legacy else f' {kind} {opened}'))
+        lines.append(f'batch {temp} {sec} {rest} {area} {max(cut,p.opening)} {name}'+('' if legacy else f' {kind} {opened}'+(' True' if continuation else '')))
         for n,c in p.cells.items():
             lines.append(' '.join(map(str,['cell',n,*c.params()])))
             for o in sorted(set().union(*c.stock.values())):

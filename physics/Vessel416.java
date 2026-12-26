@@ -1,6 +1,7 @@
 /** Device boundary conditions, restartable integration and spatial serving. */
 class Vessel416 {
     final String kind;
+    boolean continuation;
     final boolean open,fat;
     final double h;
     Vessel416(String kind,boolean open){
@@ -24,8 +25,8 @@ class Vessel416 {
     static byte[] save(Fry415 f,int tick,double dt)throws IOException{
         var bytes=new ByteArrayOutputStream();
         var w=new DataOutputStream(bytes);
-        w.writeInt(416);w.writeInt(tick);w.writeDouble(dt);
-        w.writeUTF(f.mode.kind);w.writeBoolean(f.mode.open);
+        w.writeInt(417);w.writeInt(tick);w.writeDouble(dt);
+        w.writeUTF(f.mode.kind);w.writeBoolean(f.mode.open);w.writeBoolean(f.mode.continuation);
         w.writeInt(f.seconds);w.writeInt(f.rest);
         for(double v:new double[]{f.temp,f.area,f.cut,f.carry,f.stick})w.writeDouble(v);
         w.writeUTF(f.surface.id);w.writeUTF(f.inside==null?"":f.inside.id);
@@ -56,10 +57,10 @@ class Vessel416 {
     record State(Fry415 f,int tick,double dt){}
     static State load(byte[] bytes)throws IOException{
         var r=new DataInputStream(new ByteArrayInputStream(bytes));
-        Forge24.require(r.readInt()==416);
+        int version=r.readInt();Forge24.require(version==416||version==417);
         int tick=r.readInt();double dt=r.readDouble();
         var f=new Fry415();
-        f.mode=new Vessel416(r.readUTF(),r.readBoolean());
+        f.mode=new Vessel416(r.readUTF(),r.readBoolean());f.mode.continuation=version>=417&&r.readBoolean();
         f.seconds=r.readInt();f.rest=r.readInt();
         f.temp=r.readDouble();f.area=r.readDouble();f.cut=r.readDouble();
         f.carry=r.readDouble();f.stick=r.readDouble();

@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α16
+# cooking_engine v4.0 α17
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α17　具の偏りと局所加熱
+
+[研究ノート](research417.md) ・ [4品16条件](results417.csv) ・ [Java負荷](bench417.csv)
 
 ## v4.0 α16　生地の膨張・再加熱・途中保存と一口ごとの配分
 

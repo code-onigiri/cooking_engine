@@ -121,7 +121,7 @@ class Fry415 {
                 }
             }
             if(mode!=null&&!mode.fat)return;
-            if(hot)stick+=area/.014*2324.2478*exp(-j*dt/7.)*Forge24.rate(dt/7.);
+            if(hot&&(mode==null||!mode.continuation))stick+=area/.014*2324.2478*exp(-j*dt/7.)*Forge24.rate(dt/7.);
             long n=(long)(stick+surface.wetOil*(hot?.25:1));
             if(n>0){
                 long m=Forge24.move(oil.c,skin,F,n);
@@ -161,6 +161,7 @@ class Fry415 {
                 f=new Fry415();f.temp=Double.parseDouble(a[1]);f.seconds=Integer.parseInt(a[2]);
                 f.rest=Integer.parseInt(a[3]);f.area=Double.parseDouble(a[4]);f.cut=Double.parseDouble(a[5]);
                 if(a.length>7)f.mode=new Vessel416(a[7],Boolean.parseBoolean(a[8]));
+                if(a.length>9)f.mode.continuation=Boolean.parseBoolean(a[9]);
                 if(f.mode==null||f.mode.fat){
                 f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
