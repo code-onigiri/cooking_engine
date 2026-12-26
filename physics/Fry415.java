@@ -131,11 +131,11 @@ class Fry415 {
                 if(c.t>100&&c.q[W]>0){
                     boolean sorb=pores!=null && pores.sorption;
                     double latent=sorb?2.25630:2.26;
-                    long mobile=sorb?max(0,(long)(c.q[W]-Pores425.retained(c))):c.q[W];
+                    long mobile=sorb?max(0,(long)(c.q[W]-pores.retention(c))):c.q[W];
                     long m=min((long)((c.t-100)*c.cap()/latent),min(mobile,c.mass()-1));
                     if(m>0){
                         c.heat(-latent*m);
-                        if(pores!=null&&n==surface)pores.evaporated+=m;
+                        if(pores!=null){pores.dried+=m;if(n==surface)pores.evaporated+=m;}
                         c.origin.move(steam.c.origin,W,m,c.q[W]);
                         steam.c.add(W,m,c.t);c.q[W]-=m;
                         if(hot&&(mode==null||mode.fat))surface.wetOil+=m*.15768347563;

@@ -2,6 +2,11 @@
 class Pores425 {
     final int first,gap;
     final boolean sorption;
+    final double mu;
+    long dried;
+    double retention(Forge24.Cell c){
+        return retained(c)+(mu>0?.5*c.q[2]*max(0,min(1,(180-c.t)/80)):0);
+    }
     // Mean of maize and Cyperus GAB parameters. Potato held out.
     static double retained(Forge24.Cell c){
         double x=.675*min(1,101.325/Phase419.saturation(c.t));
@@ -13,6 +18,7 @@ class Pores425 {
     long evaporated,hotOil,coldOil,water0;
     double voidMl,porosity,carry,drain,minimum,afterRest,initial;
     Pores425(String[] a){
+        mu=a.length>8?Double.parseDouble(a[8]):0;
         sorption=a.length>7 && Boolean.parseBoolean(a[7]);
         first=Integer.parseInt(a[1]);gap=Integer.parseInt(a[2]);
         radius=Double.parseDouble(a[3]);connected=Double.parseDouble(a[4]);saltD=Double.parseDouble(a[5]);initial=Double.parseDouble(a[6]);
@@ -51,20 +57,27 @@ class Pores425 {
         if(!f.mode.fat)return;
         var oil=film.c;
         if(heating){
-            long target=round(f.area/.014*2324.2478);
+            long target=round(mu>0?f.area*920e6*.00018:f.area/.014*2324.2478);
             Forge24.move(f.oil.c,oil,1,max(0,target-oil.q[1]));
         }
         double occupied=(hotOil+coldOil)/920.+max(0,s.q[0]-max(0,water0-evaporated))*.001;
         double available=max(0,voidMl*connected-occupied);
         // Washburn scaling. Effective wetting and cooling multipliers are hypotheses.
         double rate=radius*1e-6*.03*.03/(2*.045*pow(.001*f.surface.mm,2));
+        if(mu>0){
+            available=min(available,max(0,(dried*.10628542859718254-hotOil-coldOil)/920.));
+            rate*=.045/mu;
+        }
         carry+=min(oil.q[1],available*920)*Forge24.rate(dt*rate*(heating?.08:1));
         long added=Forge24.move(oil,s,1,min((long)carry,(long)(available*920)));
         carry-=floor(carry);
         if(heating)hotOil+=added;
         else{
             coldOil+=added;
-            drain+=oil.q[1]*Forge24.rate(.035*dt);
+            if(mu>0){
+                double h=oil.q[1]/(920e6*f.area);
+                drain+=oil.q[1]*(1-1/sqrt(1+2*920*9.81*dt*h*h/(3*mu*.05)));
+            }else drain+=oil.q[1]*Forge24.rate(.035*dt);
             Forge24.move(oil,f.oil.c,1,(long)drain);
             drain-=floor(drain);
         }

@@ -20,7 +20,7 @@ def flux(a,b,water,salt):
 
 
 class Contact:
-    def __init__(self,p,*,exposed,setting=(),paths=(),film_mg=0,area=.009,sorption=False):
+    def __init__(self,p,*,exposed,setting=(),paths=(),film_mg=0,area=.009,sorption=False,retention=False):
         p.validate()
         if exposed not in p.cells or not set(setting).issubset(p.cells) or not 0<area<=1:
             raise ValueError('contact geometry')
@@ -30,9 +30,11 @@ class Contact:
         self.setting=set(setting)
         self.carry=defaultdict(float)
         self.steam=Stock()
+        self.drip=Stock()
         self.base=p.stock()
         self.ledger=Ledger(p)
         self.sorption=sorption
+        self.retention=retention
         self.pores={}
         self.time=0.
         for i,n in enumerate(paths):
@@ -43,6 +45,12 @@ class Contact:
             bound=.15*(c.stock.mass()-water-c.stock.amount('fat'))
             self.pores[n]=(max(0,room-fat/.92),bound,room)
 
+    def mobile(self,c):
+        if self.retention:
+            from transport429 import partition
+            return c.stock.amount("water")-partition(c).bound
+        return c.stock.amount("water")-(reserve(c) if self.sorption else 0)
+
     def potential(self,n):
         c=self.p.cells[n]
         w=c.stock.amount('water')
@@ -50,6 +58,10 @@ class Contact:
             space,bound,_=self.pores[n]
             return min(1,w/max(1,bound+space))
         return Structure.read(c).potential(c.stock.mass())
+
+    def sealed_hold(self,temp,seconds,curve=None):
+        from transport429 import hold
+        hold(self,temp,seconds,curve)
 
     def cool(self,seconds,ambient=5):
         """Include a whole-parcel cooling boundary in this session's heat balance."""
@@ -76,7 +88,7 @@ class Contact:
             s.temp+=delta
             # Latent heat to atmospheric vapour, no mass-free temperature clamp.
             if s.temp>100:
-                mobile=s.stock.amount("water")-(reserve(s) if self.sorption else 0)
+                mobile=self.mobile(s)
                 m=min(int((s.temp-100)*cap/LATENT),max(0,int(mobile)),s.stock.mass()-1)
                 if m:
                     vapour=portion(s.stock['water'],m)
@@ -104,7 +116,7 @@ class Contact:
                 self.carry[key]-=z
                 src,dst=(a,b) if z>0 else (b,a)
                 w=src.stock.amount('water')
-                mobile=w-(reserve(src) if self.sorption else 0)
+                mobile=self.mobile(src)
                 m=min(abs(z),max(0,int(mobile)),src.stock.mass()-1)
                 if m:
                     sk=('salt',x,y)
@@ -118,4 +130,4 @@ class Contact:
                 c.wet=min(1,max(0,c.stock.amount('water')-bound)/max(1,room))
         self.p.validate()
         self.ledger.check(self.p,self.steam)
-        audit(self.base,total([self.p.stock(),self.steam]))
+        audit(self.base,total([self.p.stock(),self.steam,self.drip]))

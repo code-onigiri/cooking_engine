@@ -31,6 +31,8 @@ class Cell:
     wet:float=0.
     porosity:float=0.
     porous_matrix:float=0.
+    expressed:float=0.
+    purge_carry:float=0.
 
     def params(self):
         return self.mm,self.temp,self.den,self.gel,self.brown,self.enzyme,self.soft,self.burn,self.malt
@@ -76,7 +78,7 @@ class Parcel:
         for n,c in self.cells.items():
             check(c.stock)
             if (not re.fullmatch('[a-zA-Z0-9_./-]+',n) or n in ('vapor','oil','leak') or c.stock.mass()<=0
-                or c.porous_matrix not in (0,1) or not 0<=c.porosity<=1 or not 0<=c.wet<=1 or not 0<=c.damage<=1 or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
+                or not 0<=c.expressed<=1 or not 0<=c.purge_carry<1 or c.porous_matrix not in (0,1) or not 0<=c.porosity<=1 or not 0<=c.wet<=1 or not 0<=c.damage<=1 or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
                 raise ValueError(('cell',n))
         for a,b,k in self.edges:
             if a not in self.cells or b not in self.cells or a==b or not isfinite(k) or k<=0:
@@ -85,7 +87,7 @@ class Parcel:
     def save(self):
         self.validate()
         return json.dumps(dict(version=1,opening=self.opening,face=self.face,cavity=self.cavity,edges=self.edges,
-            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key not in ('ice','damage','wet','porosity','porous_matrix') or v)},
+            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key not in ('ice','damage','wet','porosity','porous_matrix','expressed','purge_carry') or v)},
                 region=c.region,stock={k:{o:v for o,v in sorted(c.stock[k].items()) if v} for k in KEYS})
                 for n,c in self.cells.items()}),
             allow_nan=False,separators=(',',':'))
@@ -200,7 +202,8 @@ def mix(items,label):
     return s
 
 
-def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None,clusters=None,porous=None,sorption=False):
+def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None,clusters=None,porous=None,sorption=False,oil_mu=None):
+    if oil_mu is not None and (not sorption or not 0<oil_mu<=2):raise ValueError("oil viscosity")
     if sorption and porous is None:raise ValueError("sorption requires porous mode")
     import hashlib
     if clusters is not None and (pockets is not None or metrics is None or len(clusters)!=len(plans)
@@ -254,7 +257,7 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
         if porous is not None:
             first,gap,radius,connected,diff=porous[i]
             if not (type(first)==type(gap)==int and 0<=first<=sec and 0<=gap<=1800 and 0<radius<=1000 and 0<=connected<=1 and 0<diff<=1e-6) or any(c.ice for c in p.cells.values()):raise ValueError("porous schedule")
-            lines.append(f"pores {first} {gap} {radius} {connected} {diff} {p.cells[p.face].porosity} {sorption}")
+            lines.append(f"pores {first} {gap} {radius} {connected} {diff} {p.cells[p.face].porosity} {sorption} {oil_mu or 0}")
         solve=f'solve {p.face} {p.cavity or "-"} {dt}'
         if not legacy:
             if stop>=round((sec+rest)/dt):raise ValueError('snapshot beyond end')

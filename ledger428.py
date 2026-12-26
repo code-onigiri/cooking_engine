@@ -39,11 +39,11 @@ def sensible(p):
 class Ledger:
     def __init__(self,p):
         self.initial=sensible(p)
-        self.input=self.loss=self.peak=0.
+        self.input=self.loss=self.peak=self.discharge=0.
         self.condensed=0
 
     def check(self,p,steam):
-        err=sensible(p)+VAPOR*steam.mass()+self.loss-self.input-self.initial
+        err=sensible(p)+self.discharge+VAPOR*steam.mass()+self.loss-self.input-self.initial
         if not isfinite(err) or abs(err)>1e-6:raise ValueError(('heat imbalance J',err))
         self.peak=max(self.peak,abs(err))
         return err

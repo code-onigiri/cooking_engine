@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α28
+# cooking_engine v4.0 α29
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α29　保水と吸油の食材間検証
+
+[研究ノート](research429.md) ・ [加熱減量](meat429.csv) ・ [交差検証](cross429.csv) ・ [野菜](vegetable429.csv) ・ [加熱試験](matrix429.csv)
 
 ## v4.0 α28　料理横断の収支検査と文献比較
 
