@@ -52,7 +52,7 @@ class Fry415 {
         }
     }
     static class Edge {
-        Node x,y; double conductance,water,sugar;
+        Node x,y; double conductance,water,sugar; int nx=1,ny=1;
         Edge(Node a,Node b,double h){x=a;y=b;conductance=h;}
         void step(double dt,double diff){
             Forge24.Cell a=x.c,b=y.c;
@@ -60,7 +60,7 @@ class Fry415 {
             double u=a.mass(),v=b.mass();
             if(min(u,v)<=1)return;
             double rate=Forge24.rate(dt*2*diff/pow(.0005*(x.mm+y.mm),2));
-            water+=rate*(a.q[0]*v-b.q[0]*u)/(u+v);
+            water+=rate*(a.q[0]*v-b.q[0]*u)/(u*ny+v*nx);
             Forge24.Cell donor=water>0?a:b;
             long n=min((long)abs(water),max(0,(long)(donor.q[0]-donor.bound())));
             if(n>0){
@@ -69,7 +69,7 @@ class Fry415 {
                 water-=copySign(n,water);
             }
             double wa=a.q[W],wb=b.q[W];
-            sugar+=.08*rate*(a.q[U]*wb-b.q[U]*wa)/(wa+wb+1);
+            sugar+=.08*rate*(a.q[U]*wb-b.q[U]*wa)/(wa*ny+wb*nx+1);
             donor=sugar>0?a:b;
             Node src=donor==a?x:y,dst=donor==a?y:x;
             double frac=src.malt/max(1,donor.q[U]);

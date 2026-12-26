@@ -93,6 +93,15 @@ class Vessel416 {
         Forge24.require(r.available()==0&&dt>=.05&&dt<=1&&tick>=0&&f.seconds>=0&&f.seconds<=1800&&f.rest>=0&&f.rest<=3600);
         return new State(f,tick,dt);
     }
+    static void normalize(Fry415 f){
+        if(!f.nodes.containsKey("w0_0/0")||!f.nodes.containsKey("skin/0"))return;
+        int strips=0;
+        for(var e:f.edges)if(e.y==f.surface)strips++;
+        for(var e:f.edges){
+            if(e.x==f.inside)e.nx=strips;
+            if(e.y==f.surface)e.ny=strips;
+        }
+    }
     static Fry415 advance(Fry415 f,String[] a)throws IOException{
         double dt=Double.parseDouble(a[3]);int j=0;
         int stop=Integer.parseInt(a[4]);
@@ -101,6 +110,7 @@ class Vessel416 {
             Forge24.require(s.dt==dt);
             f=s.f;j=s.tick;
         }
+        normalize(f);
         long end=round((f.seconds+f.rest)/dt);
         double diff=(2.62+.8*Forge24.clamp01((f.temp-155)/30))*1e-8;
         for(;j<end;j++){
