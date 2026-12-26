@@ -41,6 +41,9 @@ def response(c,cooling=False):
     solid=min(1,network+ice)*(1-c.damage)
     # 15 mm ball indentation equivalent. Parameters except the reference load are proxies.
     force=.15+18*(ice/.51)**2*(1-c.damage)+12*network*(1-c.damage)*(1-.55*c.soft)
+    if c.wet:
+        force*=1-.8*c.wet
+        solid*=1-.8*c.wet
     return Response(force,14*sauce+180*solid**2,.01+2*sauce+70*starch+8*solid,
                     max(.2,1-.6*solid-.5*sauce),solid)
 

@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α23
+# cooking_engine v4.0 α24
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α24　付着・吸液・食感
+
+[研究ノート](research424.md) ・ [63条件](results424.csv) ・ [皿上の変化](plate424.csv) ・ [再加熱](reheat424.csv) ・ [蜂蜜](honey424.csv)
 
 ## v4.0 α23　局所融解、物性と咀嚼
 

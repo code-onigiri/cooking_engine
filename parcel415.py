@@ -28,6 +28,7 @@ class Cell:
     region:str='core'
     ice:float=0.
     damage:float=0.
+    wet:float=0.
 
     def params(self):
         return self.mm,self.temp,self.den,self.gel,self.brown,self.enzyme,self.soft,self.burn,self.malt
@@ -73,7 +74,7 @@ class Parcel:
         for n,c in self.cells.items():
             check(c.stock)
             if (not re.fullmatch('[a-zA-Z0-9_./-]+',n) or n in ('vapor','oil','leak') or c.stock.mass()<=0
-                or not 0<=c.damage<=1 or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
+                or not 0<=c.wet<=1 or not 0<=c.damage<=1 or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
                 raise ValueError(('cell',n))
         for a,b,k in self.edges:
             if a not in self.cells or b not in self.cells or a==b or not isfinite(k) or k<=0:
@@ -82,7 +83,7 @@ class Parcel:
     def save(self):
         self.validate()
         return json.dumps(dict(version=1,opening=self.opening,face=self.face,cavity=self.cavity,edges=self.edges,
-            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key not in ('ice','damage') or v)},
+            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key not in ('ice','damage','wet') or v)},
                 region=c.region,stock={k:{o:v for o,v in sorted(c.stock[k].items()) if v} for k in KEYS})
                 for n,c in self.cells.items()}),
             allow_nan=False,separators=(',',':'))
@@ -293,7 +294,9 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
     for plans_index,((p,stocks,changes,ns),(start,temp,sec,rest,area,cut,dt)) in enumerate(zip(results,plans,strict=True)):
         p.validate()
         if set(changes)!=set(p.cells):raise ValueError('missing node')
-        for n in p.cells:stocks.pop(n)
+        for n,c in p.cells.items():
+            if c.wet:c.wet*=min(1,c.stock.amount('water')/max(1,start.cells[n].stock.amount('water')))
+            stocks.pop(n)
         p.opening=max(start.opening,cut)
         before=start.stock()
         name='bath@oil'
@@ -326,8 +329,13 @@ def eat(p,count=8,limit=None,*,slices=None,mechanics=False):
         s=c.stock
         dry=1-s.amount('water')/s.mass()
         parts[n]=dict(shell_C=c.temp,core_C=c.temp,shell_gel=c.gel,brown=c.brown,
-            matrix={'crisp':max(0,min(1,(dry-.65)*3)) if c.region!='core' else 0},mm=c.mm,
+            matrix={'crisp':(1-c.wet)*max(0,min(1,(dry-.65)*3)) if c.region!='core' else 0},mm=c.mm,
             mobile410=.35/(1+10*c.gel*s.amount('starch')/s.mass()) if c.region=='core' else .02)
+        if c.region=='film':
+            parts[n]['matrix']['crisp']=0
+            parts[n]['mobile410']=.95
+        elif c.wet:
+            parts[n]['mobile410']+=c.wet*(.5-parts[n]['mobile410'])
     if mechanics:
         from texture423 import response
         for n,c in cells.items():parts[n]["force423"]=response(c).force
