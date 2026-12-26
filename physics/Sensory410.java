@@ -12,13 +12,17 @@ public class Sensory410 {
     static double[] calculate(double[] a){
         double mass=a[0],salt=a[1],mobileSalt=a[2],temp=a[3],peak=0,peakSalt=0;
         double escaped=0,aroma=0,adapt=0,saliva=0,concentration=0;
-        for(int i=5;i<a.length;i++){
-            double sec=(i-5)*.1,chews=1.2*sec;
-            if(i>5)temp+=(37-temp)*(1-exp(-.012*(1+chews/(8+chews))));
+        boolean mechanical=a[5]<0;
+        int start=mechanical?8:5;
+        double cycles=0;
+        for(int i=start;i<a.length;i++){
+            double sec=(i-start)/10.,chews=1.2*sec;
+            if(mechanical&&i>start)cycles+=.12*min(2.,a[7]*pow(sin(PI*(chews%1)),2)/a[6]);
+            if(i>start)temp+=(37-temp)*(1-exp(-.012*(1+chews/(8+chews))));
             saliva=rint(sec*3.31*1000/60);
             escaped=a[i];
             double access=a[4]>0?escaped/a[4]:0;
-            concentration=100*(mobileSalt*access+(salt-mobileSalt)*(1-exp(-.12*chews)))/(mass+saliva);
+            concentration=100*(mobileSalt*access+(salt-mobileSalt)*(1-exp(-.12*(mechanical?cycles:chews))))/(mass+saliva);
             peakSalt=max(peakSalt,concentration);
             aroma=escaped/mass*exp(-.08*sec)*(1+temp/50);
             adapt+=(aroma-adapt)*(1-exp(-.1/8));

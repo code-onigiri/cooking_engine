@@ -33,6 +33,10 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     filling=portions.get(inner,{})
     stress=surface['kPa']/max(.01,phase['limit_kPa']) if phase else 0
     limit=shear(skin['mm'],skin['shell_gel'],stress)
+    mechanics="force423" in skin
+    if mechanics:
+        limit=sum(sum(q.values())*parts[k]["force423"] for k,q in portions.items())/sum(meal.values())
+    cycles=0.
     compression=min(1,lift/limit)
     opened=bool(surface and surface['broken'])
     event='unwrapped' if not phase else 'cooking' if opened else 'lift' if compression>=1 else 'intact'
@@ -73,6 +77,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
         t=i/10
         n=t*hz
         force=0 if drink else bite*sin(pi*(n%1))**2
+        if i:cycles+=.1*hz*(min(2.,force/limit) if mechanics else 1.)
         if i:
             if rupture is None and force>=strength:
                 rupture=t
@@ -97,7 +102,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
         hydro=sugar-used
         if hydro>meal['water']+saliva:
             used=sugar=hydro=0
-        fragment=1-exp(-n*.12)
+        fragment=1-exp(-(cycles if mechanics else n)*.12)
         accessible=escaped/free if free else open_area
         liquid_salt=(filling.get('salt',0)-spill['salt'])*free/max(1,filling.get('water',0)-spill['water'])
         salt=liquid_salt*accessible+(meal['salt']-liquid_salt)*fragment
@@ -105,7 +110,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
         # One relative aroma marker, gated by mechanical access.
         aroma=accessible*(free/mass)*exp(-.08*t)*(1+temp/50)
         rows.append(dict(sec=t,chews=n,food_g=mass/1000,saliva_g=saliva/1000,C=temp,
-            area_mm2=area/mass*exp(-n*log(9/2.2)/30.3),crisp=crust/mass*exp(-.3*n),
+            area_mm2=area/mass*exp(-(cycles if mechanics else n)*log(9/2.2)/30.3),crisp=crust/mass*exp(-.3*n),
             coreWater=0,protein=meal['protein']/mass,den=0,brown=brown/mass,fat=meal['fat']/mass,
             soft=fragment,gelled=gel/mass,lim=0,cit=0,hex=aroma,maltose_mg100=100000*sugar/amount,
             salt_pct=100*salt/amount,sucrose_pct=100*meal['sugar']*fragment/amount,
@@ -128,7 +133,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     bolus['sugar']+=end['maltose_mg']
     if sum(bolus.values())!=mass+end['saliva_mg'] or min(bolus.values())<0:
         raise ValueError('bolus imbalance')
-    return dict(mobile_salt_mg=liquid_salt,food_mg=meal,spill_mg=spill,bolus_mg=bolus,threshold_N=limit,
+    return dict(**({"load423":(limit,bite)} if mechanics else {}),mobile_salt_mg=liquid_salt,food_mg=meal,spill_mg=spill,bolus_mg=bolus,threshold_N=limit,
                 event=event,rupture_s=rupture,liquid_mg=liquid,peak_mg=peak,peak_s=peak_time,
                 residual_mg=free-escaped,samples=samples)
 

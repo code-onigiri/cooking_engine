@@ -30,7 +30,7 @@ def homogenize(p,mm):
         if not sum(weight):return 0.
         return sum(getattr(c,attr)*w for c,w in zip(cells,weight))/sum(weight)
     c=Cell(s,mm,energy/sum(map(capacity,cells)),den=average('den','protein'),
-           gel=average('gel','starch'),soft=average('soft'),brown=average('brown'),
+           gel=average('gel','starch'),soft=average('soft'),damage=average('damage'),brown=average('brown'),
            burn=average('burn'),enzyme=average('enzyme'),malt=malt,reacted=reacted)
     return Parcel({'paste':c},[],'paste')
 
