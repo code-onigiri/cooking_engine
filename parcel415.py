@@ -30,6 +30,7 @@ class Cell:
     damage:float=0.
     wet:float=0.
     porosity:float=0.
+    porous_matrix:float=0.
 
     def params(self):
         return self.mm,self.temp,self.den,self.gel,self.brown,self.enzyme,self.soft,self.burn,self.malt
@@ -75,7 +76,7 @@ class Parcel:
         for n,c in self.cells.items():
             check(c.stock)
             if (not re.fullmatch('[a-zA-Z0-9_./-]+',n) or n in ('vapor','oil','leak') or c.stock.mass()<=0
-                or not 0<=c.porosity<=1 or not 0<=c.wet<=1 or not 0<=c.damage<=1 or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
+                or c.porous_matrix not in (0,1) or not 0<=c.porosity<=1 or not 0<=c.wet<=1 or not 0<=c.damage<=1 or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
                 raise ValueError(('cell',n))
         for a,b,k in self.edges:
             if a not in self.cells or b not in self.cells or a==b or not isfinite(k) or k<=0:
@@ -84,7 +85,7 @@ class Parcel:
     def save(self):
         self.validate()
         return json.dumps(dict(version=1,opening=self.opening,face=self.face,cavity=self.cavity,edges=self.edges,
-            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key not in ('ice','damage','wet','porosity') or v)},
+            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key not in ('ice','damage','wet','porosity','porous_matrix') or v)},
                 region=c.region,stock={k:{o:v for o,v in sorted(c.stock[k].items()) if v} for k in KEYS})
                 for n,c in self.cells.items()}),
             allow_nan=False,separators=(',',':'))

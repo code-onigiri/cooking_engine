@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="530" viewBox="0 0 820 530">
+<rect width="100%" height="100%" fill="#fffaf0"/>
+<g font-family="sans-serif" fill="#263432" text-anchor="middle">
+<text x="410" y="38" font-size="23">衣の断面とサクサク感の推移  ·  α26</text>
+<text x="410" y="70" font-size="15">数値はモデル指標  /  橙が濃いほど割れやすい  /  加熱240秒の試験</text>
+<text x="232" y="111" font-size="16">表面</text>
+<text x="331" y="111" font-size="16">第2層</text>
+<text x="430" y="111" font-size="16">第3層</text>
+<text x="529" y="111" font-size="16">第4層</text>
+<text x="628" y="111" font-size="16">第5層</text>
+<text x="727" y="111" font-size="16">肉側</text>
+<text x="95" y="151" font-size="16">出汁  0 秒</text>
+<rect x="185" y="124" width="94" height="42" rx="5" fill="#e08816" opacity="0.9800305330852763"/>
+<text x="232" y="151" font-size="16">0.69</text>
+<rect x="284" y="124" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="331" y="151" font-size="16">0.31</text>
+<rect x="383" y="124" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="430" y="151" font-size="16">0.31</text>
+<rect x="482" y="124" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="529" y="151" font-size="16">0.31</text>
+<rect x="581" y="124" width="94" height="42" rx="5" fill="#e08816" opacity="0.06689422483532895"/>
+<text x="628" y="151" font-size="16">0.01</text>
+<rect x="680" y="124" width="94" height="42" rx="5" fill="#e08816" opacity="0.061726286269529904"/>
+<text x="727" y="151" font-size="16">0.00</text>
+<text x="95" y="198" font-size="16">出汁  0.1 秒</text>
+<rect x="185" y="171" width="94" height="42" rx="5" fill="#e08816" opacity="0.11112850757707708"/>
+<text x="232" y="198" font-size="16">0.04</text>
+<rect x="284" y="171" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="331" y="198" font-size="16">0.31</text>
+<rect x="383" y="171" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="430" y="198" font-size="16">0.31</text>
+<rect x="482" y="171" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="529" y="198" font-size="16">0.31</text>
+<rect x="581" y="171" width="94" height="42" rx="5" fill="#e08816" opacity="0.06689422483532895"/>
+<text x="628" y="198" font-size="16">0.01</text>
+<rect x="680" y="171" width="94" height="42" rx="5" fill="#e08816" opacity="0.061726286269529904"/>
+<text x="727" y="198" font-size="16">0.00</text>
+<text x="95" y="245" font-size="16">出汁  0.5 秒</text>
+<rect x="185" y="218" width="94" height="42" rx="5" fill="#e08816" opacity="0.060748300254159164"/>
+<text x="232" y="245" font-size="16">0.00</text>
+<rect x="284" y="218" width="94" height="42" rx="5" fill="#e08816" opacity="0.2213561677234402"/>
+<text x="331" y="245" font-size="16">0.12</text>
+<rect x="383" y="218" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="430" y="245" font-size="16">0.31</text>
+<rect x="482" y="218" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="529" y="245" font-size="16">0.31</text>
+<rect x="581" y="218" width="94" height="42" rx="5" fill="#e08816" opacity="0.06689422483532895"/>
+<text x="628" y="245" font-size="16">0.01</text>
+<rect x="680" y="218" width="94" height="42" rx="5" fill="#e08816" opacity="0.061726286269529904"/>
+<text x="727" y="245" font-size="16">0.00</text>
+<text x="95" y="292" font-size="16">出汁  1 秒</text>
+<rect x="185" y="265" width="94" height="42" rx="5" fill="#e08816" opacity="0.060748300254159164"/>
+<text x="232" y="292" font-size="16">0.00</text>
+<rect x="284" y="265" width="94" height="42" rx="5" fill="#e08816" opacity="0.060086554705765"/>
+<text x="331" y="292" font-size="16">0.00</text>
+<rect x="383" y="265" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="430" y="292" font-size="16">0.31</text>
+<rect x="482" y="265" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="529" y="292" font-size="16">0.31</text>
+<rect x="581" y="265" width="94" height="42" rx="5" fill="#e08816" opacity="0.06689422483532895"/>
+<text x="628" y="292" font-size="16">0.01</text>
+<rect x="680" y="265" width="94" height="42" rx="5" fill="#e08816" opacity="0.061726286269529904"/>
+<text x="727" y="292" font-size="16">0.00</text>
+<text x="95" y="339" font-size="16">出汁  3 秒</text>
+<rect x="185" y="312" width="94" height="42" rx="5" fill="#e08816" opacity="0.060748300254159164"/>
+<text x="232" y="339" font-size="16">0.00</text>
+<rect x="284" y="312" width="94" height="42" rx="5" fill="#e08816" opacity="0.06001722457887397"/>
+<text x="331" y="339" font-size="16">0.00</text>
+<rect x="383" y="312" width="94" height="42" rx="5" fill="#e08816" opacity="0.060019460206908265"/>
+<text x="430" y="339" font-size="16">0.00</text>
+<rect x="482" y="312" width="94" height="42" rx="5" fill="#e08816" opacity="0.07967074033092915"/>
+<text x="529" y="339" font-size="16">0.01</text>
+<rect x="581" y="312" width="94" height="42" rx="5" fill="#e08816" opacity="0.06689422483532895"/>
+<text x="628" y="339" font-size="16">0.01</text>
+<rect x="680" y="312" width="94" height="42" rx="5" fill="#e08816" opacity="0.061726286269529904"/>
+<text x="727" y="339" font-size="16">0.00</text>
+<text x="95" y="386" font-size="16">出汁  10 秒</text>
+<rect x="185" y="359" width="94" height="42" rx="5" fill="#e08816" opacity="0.060748300254159164"/>
+<text x="232" y="386" font-size="16">0.00</text>
+<rect x="284" y="359" width="94" height="42" rx="5" fill="#e08816" opacity="0.06001722457887397"/>
+<text x="331" y="386" font-size="16">0.00</text>
+<rect x="383" y="359" width="94" height="42" rx="5" fill="#e08816" opacity="0.060019460206908265"/>
+<text x="430" y="386" font-size="16">0.00</text>
+<rect x="482" y="359" width="94" height="42" rx="5" fill="#e08816" opacity="0.06002318613034359"/>
+<text x="529" y="386" font-size="16">0.00</text>
+<rect x="581" y="359" width="94" height="42" rx="5" fill="#e08816" opacity="0.06000508095777537"/>
+<text x="628" y="386" font-size="16">0.00</text>
+<rect x="680" y="359" width="94" height="42" rx="5" fill="#e08816" opacity="0.060003961056947386"/>
+<text x="727" y="386" font-size="16">0.00</text>
+<text x="95" y="445" font-size="16">粘度8倍  1 秒</text>
+<rect x="185" y="418" width="94" height="42" rx="5" fill="#e08816" opacity="0.0857076577401491"/>
+<text x="232" y="445" font-size="16">0.02</text>
+<rect x="284" y="418" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="331" y="445" font-size="16">0.31</text>
+<rect x="383" y="418" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="430" y="445" font-size="16">0.31</text>
+<rect x="482" y="418" width="94" height="42" rx="5" fill="#e08816" opacity="0.47436585082686444"/>
+<text x="529" y="445" font-size="16">0.31</text>
+<rect x="581" y="418" width="94" height="42" rx="5" fill="#e08816" opacity="0.06689422483532895"/>
+<text x="628" y="445" font-size="16">0.01</text>
+<rect x="680" y="418" width="94" height="42" rx="5" fill="#e08816" opacity="0.061726286269529904"/>
+<text x="727" y="445" font-size="16">0.00</text>
+<text x="95" y="492" font-size="16">亀裂あり  1 秒</text>
+<rect x="185" y="465" width="94" height="42" rx="5" fill="#e08816" opacity="0.060002456644488576"/>
+<text x="232" y="492" font-size="16">0.00</text>
+<rect x="284" y="465" width="94" height="42" rx="5" fill="#e08816" opacity="0.06000000595184397"/>
+<text x="331" y="492" font-size="16">0.00</text>
+<rect x="383" y="465" width="94" height="42" rx="5" fill="#e08816" opacity="0.060000006744198545"/>
+<text x="430" y="492" font-size="16">0.00</text>
+<rect x="482" y="465" width="94" height="42" rx="5" fill="#e08816" opacity="0.06000000822317944"/>
+<text x="529" y="492" font-size="16">0.00</text>
+<rect x="581" y="465" width="94" height="42" rx="5" fill="#e08816" opacity="0.060756656765054484"/>
+<text x="628" y="492" font-size="16">0.00</text>
+<rect x="680" y="465" width="94" height="42" rx="5" fill="#e08816" opacity="0.06172025905323147"/>
+<text x="727" y="492" font-size="16">0.00</text>
+</g></svg>

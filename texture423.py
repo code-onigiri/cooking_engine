@@ -91,6 +91,7 @@ def pour(p,stress_pa,seconds,depth_mm,width_mm,density=1.):
 def fracture(c):
     """Exploratory brittle fraction and crispness, separate from compressive force."""
     water=c.stock.amount('water')/c.stock.mass()
-    brittle=1/(1+exp((water-.12)/.025))
+    hydration=c.stock.amount("water")/max(1,c.stock.mass()-c.stock.amount("fat")) if c.porous_matrix else water
+    brittle=1/(1+exp((hydration-.12)/.025))
     return dict(water_pct=100*water,force=response(c).force,brittle=brittle,
-                crisp=brittle*c.porosity*(1-c.wet))
+                crisp=brittle*c.porosity*(1-c.wet)*(1-c.damage))
