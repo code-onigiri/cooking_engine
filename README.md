@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α19
+# cooking_engine v4.0 α20
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α20　空洞の微量水分と熱収支
+
+[研究ノート](research420.md) ・ [12品20条件](results420.csv) ・ [粒径分布](dispersion420.csv) ・ [Java負荷](bench420.csv)
 
 ## v4.0 α19　空洞内の蒸発・凝縮と潜熱
 

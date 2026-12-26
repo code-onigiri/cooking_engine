@@ -91,11 +91,14 @@ class Fry415 {
         for(int j=0;j<round((seconds+rest)/dt);j++)step(dt,j,diff,skin);
     }
     void step(double dt,int j,double diff,Forge24.Cell skin){
+            Phase420 ledger=phase instanceof Phase420 a?a:null;
+            if(ledger!=null)ledger.start(this);
             boolean hot=j*dt<seconds;
             for(Edge e:edges)e.step(dt,diff);
             double h=hot?(mode==null?280:mode.h):12;
             if(mode!=null)mode.top(this,dt,hot);
-            skin.heat((hot?temp-skin.t:22-skin.t)*skin.cap()*Forge24.rate(dt*h*area/skin.cap()));
+            double flux=(hot?temp-skin.t:22-skin.t)*skin.cap()*Forge24.rate(dt*h*area/skin.cap());skin.heat(flux);
+            if(ledger!=null){if(hot)ledger.input+=flux;else ledger.cooling+=flux;}
             if(inside!=null&&cut>0){
                 Forge24.Cell soup=inside.c;
                 double exposed=cut*area*.2;
@@ -111,7 +114,9 @@ class Fry415 {
             if(phase!=null)phase.step(this,dt);
             for(Node n:nodes.values()){
                 Forge24.Cell c=n.c;
+                double before=ledger==null?0:c.cap()*c.t;
                 n.react(dt);
+                if(ledger!=null)ledger.reaction+=c.cap()*c.t-before;
                 if(phase!=null&&c.t>99&&c.q[W]>0){
                     double bp=Phase419.boiling(c.awAt(c.q[W]));
                     long qty=min((long)(max(0,c.t-bp)*c.cap()/Phase419.latent(c.t)),min(c.q[W],c.mass()-1));
@@ -129,7 +134,7 @@ class Fry415 {
                     }
                 }
             }
-            if(mode!=null&&!mode.fat)return;
+            if(mode!=null&&!mode.fat){if(ledger!=null)ledger.check(this);return;}
             if(hot&&(mode==null||!mode.continuation))stick+=area/.014*2324.2478*exp(-j*dt/7.)*Forge24.rate(dt/7.);
             long n=(long)(stick+surface.wetOil*(hot?.25:1));
             if(n>0){
@@ -137,6 +142,7 @@ class Fry415 {
                 double film=min(m,stick);stick-=film;
                 surface.wetOil-=m-film;
             }
+            if(ledger!=null)ledger.check(this);
     }
     void emit(Node n){
         var c=n.c;
@@ -174,12 +180,13 @@ class Fry415 {
                 if(f.mode==null||f.mode.fat){
                 f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
+            case "precise" -> f.phase=new Phase420(Double.parseDouble(a[1]),Double.parseDouble(a[2]),Double.parseDouble(a[3]));
             case "phase" -> f.phase=new Phase419(Double.parseDouble(a[1]),Double.parseDouble(a[2]));
             case "cell" -> {current=new Node(a[1]);current.read(a);f.nodes.put(current.id,current);}
             case "source" -> current.add(a);
             case "edge" -> f.edges.add(new Edge(f.nodes.get(a[1]),f.nodes.get(a[2]),Double.parseDouble(a[3])));
             case "bench" -> {bench(group,Integer.parseInt(a[1]));group.clear();}
-            case "queue" -> {f.surface=f.nodes.get(a[1]);f.inside=f.nodes.get(a[2]);group.add(f);}
+            case "queue" -> {f.surface=f.nodes.get(a[1]);f.inside=f.nodes.get(a[2]);if(f.phase instanceof Phase420)Vessel416.normalize(f);group.add(f);}
             case "solve" -> {
                 f.surface=f.nodes.get(a[1]);f.inside=f.nodes.get(a[2]);
                 long start=System.nanoTime();

@@ -2026,6 +2026,7 @@ static class Rings404 {
     }
  }
  public static void main(String[] args)throws Exception{
+    if(args.length==2&&args[0].equals("--dispersion420")){Dispersion420.run(Long.parseLong(args[1]));return;}
     if(args.length==1&&args[0].equals("--phase419")){Phase419.test();return;}
     if(args.length==1&&args[0].equals("--slice416")){Vessel416.slice();return;}
     if(args.length==1&&args[0].equals("--fry415")){Fry415.run();return;}

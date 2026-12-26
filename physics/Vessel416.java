@@ -25,13 +25,14 @@ class Vessel416 {
     static byte[] save(Fry415 f,int tick,double dt)throws IOException{
         var bytes=new ByteArrayOutputStream();
         var w=new DataOutputStream(bytes);
-        w.writeInt(417);w.writeInt(tick);w.writeDouble(dt);
+        w.writeInt(f.phase instanceof Phase420?420:417);w.writeInt(tick);w.writeDouble(dt);
         w.writeUTF(f.mode.kind);w.writeBoolean(f.mode.open);w.writeBoolean(f.mode.continuation);
         w.writeInt(f.seconds);w.writeInt(f.rest);
         for(double v:new double[]{f.temp,f.area,f.cut,f.carry,f.stick})w.writeDouble(v);
         w.writeUTF(f.surface.id);w.writeUTF(f.inside==null?"":f.inside.id);
         var all=new ArrayList<>(f.nodes.values());
         Collections.addAll(all,f.oil,f.steam,f.leak);
+        if(f.phase instanceof Phase420 a){a.save(w);all.add(a.gas);}
         w.writeInt(all.size());
         for(var n:all){
             var c=n.c;
@@ -57,7 +58,7 @@ class Vessel416 {
     record State(Fry415 f,int tick,double dt){}
     static State load(byte[] bytes)throws IOException{
         var r=new DataInputStream(new ByteArrayInputStream(bytes));
-        int version=r.readInt();Forge24.require(version==416||version==417);
+        int version=r.readInt();Forge24.require(version==416||version==417||version==420);
         int tick=r.readInt();double dt=r.readDouble();
         var f=new Fry415();
         f.mode=new Vessel416(r.readUTF(),r.readBoolean());f.mode.continuation=version>=417&&r.readBoolean();
@@ -65,6 +66,7 @@ class Vessel416 {
         f.temp=r.readDouble();f.area=r.readDouble();f.cut=r.readDouble();
         f.carry=r.readDouble();f.stick=r.readDouble();
         String face=r.readUTF(),core=r.readUTF();
+        if(version==420)f.phase=Phase420.read(r);
         int count=r.readInt();
         Forge24.require(count>=4&&count<=4096);
         for(int i=0;i<count;i++){
@@ -83,6 +85,7 @@ class Vessel416 {
             }
             f.nodes.put(n.id,n);
         }
+        if(version==420)f.phase.gas.c=f.nodes.remove("headspace").c;
         f.oil=f.nodes.remove("oil");f.steam=f.nodes.remove("vapor");f.leak=f.nodes.remove("leak");
         f.surface=f.nodes.get(face);f.inside=f.nodes.get(core);
         int edges=r.readInt();Forge24.require(edges>=0&&edges<=65536);

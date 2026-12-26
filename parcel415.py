@@ -195,7 +195,7 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
     import hashlib
     legacy=pockets is None and not continuation and devices is None and resume is None and stop==-1
     if type(stop)!=int or stop < -1 or stop>=0 and snapshots is None:raise ValueError('snapshot target')
-    if pockets is not None and (metrics is None or len(pockets)!=len(plans) or stop!=-1 or resume or bench):raise ValueError("phase mode")
+    if pockets is not None and (metrics is None or len(pockets)!=len(plans) or (any(len(item)==2 for item in pockets) and (stop!=-1 or resume or bench))):raise ValueError("phase mode")
     tags=[]
     lines=[]
     if devices is None:devices=[('fryer',False)]*len(plans)
@@ -214,9 +214,12 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
         lines.append(f'batch {temp} {sec} {rest} {area} {max(cut,p.opening)} {name}'+('' if legacy else f' {kind} {opened}'+(' True' if continuation else '')))
         if pockets is not None:
             if not p.cavity or "headspace" in p.cells:raise ValueError("phase cavity")
-            ml,k=pockets[i]
+            ml,k,*extra=pockets[i]
             if not (0<ml<=10000 and 0<k<=10000):raise ValueError("pocket")
-            lines.append(f"phase {ml} {k}")
+            if extra:
+                if len(extra)!=1 or not 0<=extra[0]<=1 or opened or p.opening or cut:raise ValueError("sealed pocket")
+                lines.append(f"precise {ml} {k} {extra[0]}")
+            else:lines.append(f"phase {ml} {k}")
         for n,c in p.cells.items():
             lines.append(' '.join(map(str,['cell',n,*c.params()])))
             for o in sorted(set().union(*c.stock.values())):

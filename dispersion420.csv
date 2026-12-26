@@ -1,0 +1,10 @@
+source,process,input_ug,small_ug,medium_ug,large_ug,separated_ug
+foam,merge,100000,8119,21140,70741,0
+foam,split,100000,91741,6906,1353,0
+foam,break,100000,60000,30000,1353,8647
+oil,merge,99988,0,0,99988,0
+oil,split,99988,57992,28463,13533,0
+oil,break,99988,0,0,13533,86455
+pocket,merge,1505,0,0,1505,0
+pocket,split,1505,873,428,204,0
+pocket,break,1505,0,0,204,1301
