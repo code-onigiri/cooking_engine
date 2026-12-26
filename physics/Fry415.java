@@ -84,6 +84,7 @@ class Fry415 {
     double area,temp,cut,carry,stick;int seconds,rest;
     Node surface,inside;
     Vessel416 mode;
+    Phase419 phase;
     void fry(double dt){
         double diff=(2.62+.8*Forge24.clamp01((temp-155)/30))*1e-8;
         Forge24.Cell skin=surface.c;
@@ -107,9 +108,17 @@ class Fry415 {
                     carry-=floor(carry);
                 }
             }
+            if(phase!=null)phase.step(this,dt);
             for(Node n:nodes.values()){
                 Forge24.Cell c=n.c;
                 n.react(dt);
+                if(phase!=null&&c.t>99&&c.q[W]>0){
+                    double bp=Phase419.boiling(c.awAt(c.q[W]));
+                    long qty=min((long)(max(0,c.t-bp)*c.cap()/Phase419.latent(c.t)),min(c.q[W],c.mass()-1));
+                    phase.transfer(c,steam.c,qty);
+                    if(hot&&mode.fat)surface.wetOil+=qty*.15768347563;
+                    continue;
+                }
                 if(c.t>100&&c.q[W]>0){
                     long m=min((long)((c.t-100)*c.cap()/2.26),min(c.q[W],c.mass()-1));
                     if(m>0){
@@ -165,6 +174,7 @@ class Fry415 {
                 if(f.mode==null||f.mode.fat){
                 f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
+            case "phase" -> f.phase=new Phase419(Double.parseDouble(a[1]),Double.parseDouble(a[2]));
             case "cell" -> {current=new Node(a[1]);current.read(a);f.nodes.put(current.id,current);}
             case "source" -> current.add(a);
             case "edge" -> f.edges.add(new Edge(f.nodes.get(a[1]),f.nodes.get(a[2]),Double.parseDouble(a[3])));
@@ -176,6 +186,7 @@ class Fry415 {
                 if(a.length>4)f=Vessel416.advance(f,a);else f.fry(Double.parseDouble(a[3]));
                 System.out.println("elapsed "+(System.nanoTime()-start));
                 for(Node n:f.nodes.values())f.emit(n);
+                if(f.phase!=null){f.phase.report();f.emit(f.phase.gas);}
                 f.emit(f.oil);f.emit(f.steam);f.emit(f.leak);
             }
             default -> throw new IllegalArgumentException(line);

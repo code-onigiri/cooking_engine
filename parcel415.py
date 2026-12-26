@@ -191,10 +191,11 @@ def mix(items,label):
     return s
 
 
-def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False):
+def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None):
     import hashlib
-    legacy=not continuation and devices is None and resume is None and stop==-1
+    legacy=pockets is None and not continuation and devices is None and resume is None and stop==-1
     if type(stop)!=int or stop < -1 or stop>=0 and snapshots is None:raise ValueError('snapshot target')
+    if pockets is not None and (metrics is None or len(pockets)!=len(plans) or stop!=-1 or resume or bench):raise ValueError("phase mode")
     tags=[]
     lines=[]
     if devices is None:devices=[('fryer',False)]*len(plans)
@@ -211,6 +212,11 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
         while name in p.stock()['fat']:name='next_'+name
         first=len(lines)
         lines.append(f'batch {temp} {sec} {rest} {area} {max(cut,p.opening)} {name}'+('' if legacy else f' {kind} {opened}'+(' True' if continuation else '')))
+        if pockets is not None:
+            if not p.cavity or "headspace" in p.cells:raise ValueError("phase cavity")
+            ml,k=pockets[i]
+            if not (0<ml<=10000 and 0<k<=10000):raise ValueError("pocket")
+            lines.append(f"phase {ml} {k}")
         for n,c in p.cells.items():
             lines.append(' '.join(map(str,['cell',n,*c.params()])))
             for o in sorted(set().union(*c.stock.values())):
@@ -238,7 +244,8 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
     if bench:return output.split()[1:]
     results=[]
     for line in output.splitlines():
-        if line.startswith('snapshot '):
+        if line.startswith("phase "):metrics.append(list(map(float,line.split()[1:])))
+        elif line.startswith('snapshot '):
             snapshots.append(tags[len(results)]+'.'+line.split()[1])
         elif line.startswith('elapsed '):
             p=deepcopy(plans[len(results)][0])
