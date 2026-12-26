@@ -26,6 +26,7 @@ class Cell:
     malt:float=0.
     reacted:float=0.
     region:str='core'
+    ice:float=0.
 
     def params(self):
         return self.mm,self.temp,self.den,self.gel,self.brown,self.enzyme,self.soft,self.burn,self.malt
@@ -71,7 +72,7 @@ class Parcel:
         for n,c in self.cells.items():
             check(c.stock)
             if (not re.fullmatch('[a-zA-Z0-9_./-]+',n) or n in ('vapor','oil','leak') or c.stock.mass()<=0
-                or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
+                or not 0<=c.ice<=c.stock.amount('water') or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
                 raise ValueError(('cell',n))
         for a,b,k in self.edges:
             if a not in self.cells or b not in self.cells or a==b or not isfinite(k) or k<=0:
@@ -80,7 +81,7 @@ class Parcel:
     def save(self):
         self.validate()
         return json.dumps(dict(version=1,opening=self.opening,face=self.face,cavity=self.cavity,edges=self.edges,
-            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region')},
+            cells={n:dict({key:float(v) for key,v in vars(c).items() if key not in ('stock','region') and (key!='ice' or v)},
                 region=c.region,stock={k:{o:v for o,v in sorted(c.stock[k].items()) if v} for k in KEYS})
                 for n,c in self.cells.items()}),
             allow_nan=False,separators=(',',':'))
@@ -110,7 +111,9 @@ class Parcel:
             if q[n]:
                 malt=c.malt*s.amount('sugar')/max(1,s.amount('sugar')+c.stock.amount('sugar'))
                 reacted=c.reacted*s.mass()/(s.mass()+c.stock.mass())
-                out.cells[n]=replace(c,stock=s,malt=malt,reacted=reacted)
+                ice=c.ice*(s.amount('water')/max(1,s.amount('water')+c.stock.amount('water')))
+                out.cells[n]=replace(c,stock=s,malt=malt,reacted=reacted,ice=ice)
+                c.ice-=ice
                 c.reacted-=reacted
                 c.malt-=malt
         for p in [self,out]:
@@ -193,9 +196,11 @@ def mix(items,label):
     return s
 
 
-def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None):
+def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None,clusters=None):
     import hashlib
-    legacy=pockets is None and not continuation and devices is None and resume is None and stop==-1
+    if clusters is not None and (pockets is not None or metrics is None or len(clusters)!=len(plans)
+            or bench):raise ValueError('cluster mode')
+    legacy=clusters is None and pockets is None and not continuation and devices is None and resume is None and stop==-1
     if type(stop)!=int or stop < -1 or stop>=0 and snapshots is None:raise ValueError('snapshot target')
     if pockets is not None and (metrics is None or len(pockets)!=len(plans) or (any(len(item)==2 for item in pockets) and (stop!=-1 or resume or bench))):raise ValueError("phase mode")
     tags=[]
@@ -226,10 +231,20 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
                     lines.append(f"couple {extra[1]}")
             else:lines.append(f"phase {ml} {k}")
         for n,c in p.cells.items():
-            lines.append(' '.join(map(str,['cell',n,*c.params()])))
+            if c.ice and (pockets is not None or clusters is not None or cut or p.opening):
+                raise ValueError('ice requires intact non-pocket heating')
+            lines.append(' '.join(map(str,['cell',n,*c.params(),*([c.ice] if c.ice else [])])))
             for o in sorted(set().union(*c.stock.values())):
                 lines.append(' '.join(map(str,['source',o,*[c.stock[k][o] for k in KEYS]])))
         for e in p.edges:lines.append(' '.join(map(str,['edge',*e])))
+        if clusters is not None:
+            if opened or cut or p.opening or p.cavity or any(n.startswith('void/') for n in p.cells):
+                raise ValueError('closed sites only')
+            if not 1<=len(clusters[i])<=32:raise ValueError('site count')
+            for n,(ml,k,limit) in clusters[i].items():
+                if n not in p.cells or not (0<ml<=1000 and 0<k<=10000 and 0<limit<=10000):
+                    raise ValueError('site')
+                lines.append(f'void {n} {ml} {k} {limit}')
         solve=f'solve {p.face} {p.cavity or "-"} {dt}'
         if not legacy:
             if stop>=round((sec+rest)/dt):raise ValueError('snapshot beyond end')
@@ -261,12 +276,13 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
             changes={}
             results.append((p,stocks,changes,int(line.split()[1])))
         elif line.startswith('cell '):
-            _,n,t,d,g,b,s,burn,used,water,bound,cond,enz,reacted,malt=line.split()
+            _,n,t,d,g,b,s,burn,used,water,bound,cond,enz,reacted,malt,*ice=line.split()
             if n in p.cells:
                 c=p.cells[n]
                 c.stock=stocks[n]
                 c.temp,c.den,c.gel,c.brown,c.soft,c.burn,c.enzyme=map(float,[t,d,g,b,s,burn,enz])
                 c.reacted+=float(reacted)
+                c.ice=float(ice[0]) if ice else 0.
                 c.malt=float(malt)
                 changes[n]=tuple(map(int,[used,water,bound,cond]))
         elif line.startswith('#stock411,'):
@@ -340,6 +356,7 @@ def eat(p,count=8,limit=None,*,slices=None):
     rem=deepcopy(p)
     if graph.partial415 and rem.cavity:rem.cut(1)
     for n,c in rem.cells.items():
+        c.ice*=graph.nodes[n].amount('water')/max(1,c.stock.amount('water'))
         c.reacted*=graph.nodes[n].mass()/c.stock.mass()
         c.malt*=graph.nodes[n].amount('sugar')/max(1,c.stock.amount('sugar'))
         c.stock=graph.nodes[n]

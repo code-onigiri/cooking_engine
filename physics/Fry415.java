@@ -13,6 +13,7 @@ class Fry415 {
             c.den=Double.parseDouble(a[4]);c.gel=Double.parseDouble(a[5]);
             c.brown=Double.parseDouble(a[6]);enzyme=Double.parseDouble(a[7]);
             c.soft=Double.parseDouble(a[8]);c.burn=Double.parseDouble(a[9]);malt=Double.parseDouble(a[10]);
+            if(a.length>11)c.ice=Double.parseDouble(a[11]);
             Forge24.require(mm>0&&enzyme>=0&&enzyme<=1);
         }
         void add(String[] a){
@@ -57,6 +58,7 @@ class Fry415 {
         void step(double dt,double diff){
             Forge24.Cell a=x.c,b=y.c;
             Forge24.exchange(a,b,conductance,dt);
+            if(a.ice>0||b.ice>0)return;
             double u=a.mass(),v=b.mass();
             if(min(u,v)<=1)return;
             double rate=Forge24.rate(dt*2*diff/pow(.0005*(x.mm+y.mm),2));
@@ -115,6 +117,7 @@ class Fry415 {
             for(Node n:nodes.values()){
                 Forge24.Cell c=n.c;
                 double before=ledger==null?0:c.cap()*c.t;
+                if(c.ice>0)c.freeze(0,dt);
                 n.react(dt);
                 if(ledger!=null)ledger.reaction+=c.cap()*c.t-before;
                 if(phase!=null&&c.t>99&&c.q[W]>0){
@@ -146,7 +149,7 @@ class Fry415 {
     }
     void emit(Node n){
         var c=n.c;
-        System.out.println("cell "+n.id+" "+c.t+" "+c.den+" "+c.gel+" "+c.brown+" "+c.soft+" "+c.burn+" "+n.used+" "+n.waterUsed+" "+n.bound+" "+n.condensed+" "+n.enzyme+" "+n.reactedMalt+" "+n.malt);
+        System.out.println("cell "+n.id+" "+c.t+" "+c.den+" "+c.gel+" "+c.brown+" "+c.soft+" "+c.burn+" "+n.used+" "+n.waterUsed+" "+n.bound+" "+n.condensed+" "+n.enzyme+" "+n.reactedMalt+" "+n.malt+" "+c.ice);
         n.c.origin.write(n.id);
     }
     static void bench(List<Fry415> group,int stride){
@@ -180,6 +183,10 @@ class Fry415 {
                 if(f.mode==null||f.mode.fat){
                 f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
+            case "void" -> {
+                if(f.phase==null)f.phase=new Cluster422();
+                ((Cluster422)f.phase).sites.add(new Cluster422.Site(a[1],Double.parseDouble(a[2]),Double.parseDouble(a[3]),Double.parseDouble(a[4])));
+            }
             case "precise" -> f.phase=new Phase420(Double.parseDouble(a[1]),Double.parseDouble(a[2]),Double.parseDouble(a[3]));
             case "couple" -> ((Phase420)f.phase).coupling=new Coupling421(Double.parseDouble(a[1]));
             case "phase" -> f.phase=new Phase419(Double.parseDouble(a[1]),Double.parseDouble(a[2]));
@@ -194,7 +201,7 @@ class Fry415 {
                 if(a.length>4)f=Vessel416.advance(f,a);else f.fry(Double.parseDouble(a[3]));
                 System.out.println("elapsed "+(System.nanoTime()-start));
                 for(Node n:f.nodes.values())f.emit(n);
-                if(f.phase!=null){f.phase.report();f.emit(f.phase.gas);}
+                if(f.phase!=null){f.phase.report();if(f.phase instanceof Cluster422 z){for(var site:z.sites)f.emit(site.gas);}else f.emit(f.phase.gas);}
                 f.emit(f.oil);f.emit(f.steam);f.emit(f.leak);
             }
             default -> throw new IllegalArgumentException(line);

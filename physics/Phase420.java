@@ -72,6 +72,9 @@ class Phase420 extends Phase419 {
     }
     static Phase420 read(DataInputStream r)throws IOException{
         var a=new Phase420(r.readDouble(),r.readDouble(),r.readDouble());
+        return readInto(r,a);
+    }
+    static Phase420 readInto(DataInputStream r,Phase420 a)throws IOException{
         a.residual=r.readDouble();a.stretch=r.readDouble();a.input=r.readDouble();a.cooling=r.readDouble();
         a.reaction=r.readDouble();a.initial=r.readDouble();a.drift=r.readDouble();a.work=r.readDouble();
         a.damage=r.readDouble();a.peakP=r.readDouble();a.peakStretch=r.readDouble();a.error=r.readDouble();a.externalJ=r.readDouble();
