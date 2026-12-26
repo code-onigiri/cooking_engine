@@ -191,22 +191,44 @@ def mix(items,label):
     return s
 
 
-def fry(plans,bench=False,stride=1):
+def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None):
+    import hashlib
+    legacy=devices is None and resume is None and stop==-1
+    if type(stop)!=int or stop < -1 or stop>=0 and snapshots is None:raise ValueError('snapshot target')
+    tags=[]
     lines=[]
-    for p,temp,sec,rest,area,cut,dt in plans:
+    if devices is None:devices=[('fryer',False)]*len(plans)
+    if len(devices)!=len(plans) or resume is not None and len(resume)!=len(plans):raise ValueError('batch length')
+    for i,(p,temp,sec,rest,area,cut,dt) in enumerate(plans):
+        kind,opened=devices[i]
+        if kind not in ('oven','pan','pot','steam','fryer') or type(opened)!=bool:raise ValueError('device')
+        if kind in ('pot','steam') and temp!=100:raise ValueError('bath temperature')
         p.validate()
         if not (100<=temp<=220 and type(sec)==type(rest)==int and 0<=sec<=1800 and 0<=rest<=3600
                 and 0<area<1 and 0<=cut<=1 and dt in (.05,.1,.2,.25,.5,1)):
             raise ValueError('invalid fry parameters')
         name='bath@oil'
         while name in p.stock()['fat']:name='next_'+name
-        lines.append(f'batch {temp} {sec} {rest} {area} {max(cut,p.opening)} {name}')
+        first=len(lines)
+        lines.append(f'batch {temp} {sec} {rest} {area} {max(cut,p.opening)} {name}'+('' if legacy else f' {kind} {opened}'))
         for n,c in p.cells.items():
             lines.append(' '.join(map(str,['cell',n,*c.params()])))
             for o in sorted(set().union(*c.stock.values())):
                 lines.append(' '.join(map(str,['source',o,*[c.stock[k][o] for k in KEYS]])))
         for e in p.edges:lines.append(' '.join(map(str,['edge',*e])))
-        lines.append(f'solve {p.face} {p.cavity or "-"} {dt}')
+        solve=f'solve {p.face} {p.cavity or "-"} {dt}'
+        if not legacy:
+            if stop>=round((sec+rest)/dt):raise ValueError('snapshot beyond end')
+            tag=hashlib.sha256(('\n'.join(lines[first:]+[solve])+p.save()).encode()).hexdigest()
+            tags.append(tag)
+            solve+=f' {stop}'
+            if resume is not None:
+                import base64
+                saved,payload=resume[i].split('.',1)
+                if saved!=tag:raise ValueError('snapshot belongs to another plan')
+                base64.b64decode(payload,validate=True)
+                solve+=' '+payload
+        lines.append(solve)
     if not lines:return []
     if bench:
         if stride not in (1,2,4,5,10) or len(plans)%stride:raise ValueError('invalid scheduling')
@@ -216,7 +238,9 @@ def fry(plans,bench=False,stride=1):
     if bench:return output.split()[1:]
     results=[]
     for line in output.splitlines():
-        if line.startswith('elapsed '):
+        if line.startswith('snapshot '):
+            snapshots.append(tags[len(results)]+'.'+line.split()[1])
+        elif line.startswith('elapsed '):
             p=deepcopy(plans[len(results)][0])
             stocks=defaultdict(Stock)
             changes={}
@@ -234,7 +258,7 @@ def fry(plans,bench=False,stride=1):
             _,n,o,*v=line.split(',')
             stocks[n].ingest({o:list(map(int,v[:7]))+list(map(float,v[7:]))})
         else:raise ValueError(line)
-    for (p,stocks,changes,ns),(start,temp,sec,rest,area,cut,dt) in zip(results,plans,strict=True):
+    for plans_index,((p,stocks,changes,ns),(start,temp,sec,rest,area,cut,dt)) in enumerate(zip(results,plans,strict=True)):
         p.validate()
         if set(changes)!=set(p.cells):raise ValueError('missing node')
         for n in p.cells:stocks.pop(n)
@@ -242,7 +266,7 @@ def fry(plans,bench=False,stride=1):
         before=start.stock()
         name='bath@oil'
         while name in before['fat']:name='next_'+name
-        before['fat'][name]+=500000
+        if devices[plans_index][0]=='fryer':before['fat'][name]+=500000
         end=total([p.stock(),*stocks.values()])
         audit(before,end,True)
         a,w,b,c=map(sum,zip(*changes.values()))
@@ -258,7 +282,7 @@ class MealGraph(Graph):
         self.edges=deepcopy(p.edges)
 
 
-def eat(p,count=8,limit=None):
+def eat(p,count=8,limit=None,*,slices=None):
     """Cut across a tapered parcel. Each bite consumes its own actual cell stocks."""
     if not 1<=count<=100 or limit is not None and not 1<=limit<=count:raise ValueError('bite count')
     graph=MealGraph(p)
@@ -278,6 +302,12 @@ def eat(p,count=8,limit=None):
         share=weights if c.region=='core' else {i:1000 for i in weights}
         # Transpose portion() by scaling the target weights above the mg count.
         alloc[n]=portion({i:w*c.stock.mass() for i,w in share.items()},c.stock.mass())
+    if slices is not None:
+        if set(slices)!=set(cells):raise ValueError('missing slice')
+        for n,v in slices.items():
+            if len(v)!=count or any(type(m)!=int or m<0 for m in v) or sum(v)!=cells[n].stock.mass():
+                raise ValueError('slice inventory')
+        alloc=slices
     left={n:Counter({k:c.stock.amount(k) for k in MASS}) for n,c in cells.items()}
     meal=dict(detached411=[],bites=[])
     for i in range(limit or count):

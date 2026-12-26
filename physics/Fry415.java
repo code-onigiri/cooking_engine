@@ -83,6 +83,7 @@ class Fry415 {
     Node oil=new Node("oil"),steam=new Node("vapor"),leak=new Node("leak");
     double area,temp,cut,carry,stick;int seconds,rest;
     Node surface,inside;
+    Vessel416 mode;
     void fry(double dt){
         double diff=(2.62+.8*Forge24.clamp01((temp-155)/30))*1e-8;
         Forge24.Cell skin=surface.c;
@@ -91,7 +92,8 @@ class Fry415 {
     void step(double dt,int j,double diff,Forge24.Cell skin){
             boolean hot=j*dt<seconds;
             for(Edge e:edges)e.step(dt,diff);
-            double h=hot?280:12;
+            double h=hot?(mode==null?280:mode.h):12;
+            if(mode!=null)mode.top(this,dt,hot);
             skin.heat((hot?temp-skin.t:22-skin.t)*skin.cap()*Forge24.rate(dt*h*area/skin.cap()));
             if(inside!=null&&cut>0){
                 Forge24.Cell soup=inside.c;
@@ -114,10 +116,11 @@ class Fry415 {
                         c.heat(-2.26*m);
                         c.origin.move(steam.c.origin,W,m,c.q[W]);
                         steam.c.add(W,m,c.t);c.q[W]-=m;
-                        if(hot)surface.wetOil+=m*.15768347563;
+                        if(hot&&(mode==null||mode.fat))surface.wetOil+=m*.15768347563;
                     }
                 }
             }
+            if(mode!=null&&!mode.fat)return;
             if(hot)stick+=area/.014*2324.2478*exp(-j*dt/7.)*Forge24.rate(dt/7.);
             long n=(long)(stick+surface.wetOil*(hot?.25:1));
             if(n>0){
@@ -157,7 +160,9 @@ class Fry415 {
             case "batch" -> {
                 f=new Fry415();f.temp=Double.parseDouble(a[1]);f.seconds=Integer.parseInt(a[2]);
                 f.rest=Integer.parseInt(a[3]);f.area=Double.parseDouble(a[4]);f.cut=Double.parseDouble(a[5]);
-                f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);
+                if(a.length>7)f.mode=new Vessel416(a[7],Boolean.parseBoolean(a[8]));
+                if(f.mode==null||f.mode.fat){
+                f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
             case "cell" -> {current=new Node(a[1]);current.read(a);f.nodes.put(current.id,current);}
             case "source" -> current.add(a);
@@ -166,7 +171,8 @@ class Fry415 {
             case "queue" -> {f.surface=f.nodes.get(a[1]);f.inside=f.nodes.get(a[2]);group.add(f);}
             case "solve" -> {
                 f.surface=f.nodes.get(a[1]);f.inside=f.nodes.get(a[2]);
-                long start=System.nanoTime();f.fry(Double.parseDouble(a[3]));
+                long start=System.nanoTime();
+                if(a.length>4)f=Vessel416.advance(f,a);else f.fry(Double.parseDouble(a[3]));
                 System.out.println("elapsed "+(System.nanoTime()-start));
                 for(Node n:f.nodes.values())f.emit(n);
                 f.emit(f.oil);f.emit(f.steam);f.emit(f.leak);
