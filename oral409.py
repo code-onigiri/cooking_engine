@@ -73,12 +73,26 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     rows=[]
     history=[]
     hz=1.2
+    path=sorted((parts[k]["path427"],k) for k in portions if "path427" in parts[k])
+    layered=bool(path)
+    if path:hz=1.57  # measured natural-environment mean, see research427
+    work=0.
+    broken=[]
+    remaining=crust
     for i in range(1201):
         t=i/10
         n=t*hz
         force=0 if drink else bite*sin(pi*(n%1))**2
         if i:cycles+=.1*hz*(min(2.,force/limit) if mechanics else 1.)
         if i:
+            if path:
+                # Effective stroke in mm. A layer exposes the next after rupture.
+                work+=force*.1*hz*.12
+                if work>=path[0][0][1] and force>0:
+                    (_,cost),key=path.pop(0)
+                    work-=cost
+                    broken.append(key)
+                    remaining=max(0,remaining-sum(portions[key].values())*parts[key]['matrix']['crisp'])
             if rupture is None and force>=strength:
                 rupture=t
                 event='bite'
@@ -86,7 +100,8 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
             if rupture is not None:
                 open_area=min(1,open_area+.1*(1.8+5*force/limit))
             # Aperture and compression govern emptying. No prescribed burst time.
-            delta=(free-escaped) if drink else (free-escaped)*(1-exp(-.1*open_area*(1.4+8*force/limit)))
+            available=free*len(broken)/(len(broken)+len(path)) if path else free
+            delta=(free-escaped) if drink else (available-escaped)*(1-exp(-.1*open_area*(1.4+8*force/limit)))
             escaped+=delta
             if delta>peak:
                 peak=delta
@@ -110,7 +125,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
         # One relative aroma marker, gated by mechanical access.
         aroma=accessible*(free/mass)*exp(-.08*t)*(1+temp/50)
         rows.append(dict(sec=t,chews=n,food_g=mass/1000,saliva_g=saliva/1000,C=temp,
-            area_mm2=area/mass*exp(-(cycles if mechanics else n)*log(9/2.2)/30.3),crisp=crust/mass*exp(-.3*n),
+            area_mm2=area/mass*exp(-(cycles if mechanics else n)*log(9/2.2)/30.3),crisp=remaining/mass*exp(-.3*n),
             coreWater=0,protein=meal['protein']/mass,den=0,brown=brown/mass,fat=meal['fat']/mass,
             soft=fragment,gelled=gel/mass,lim=0,cit=0,hex=aroma,maltose_mg100=100000*sugar/amount,
             salt_pct=100*salt/amount,sucrose_pct=100*meal['sugar']*fragment/amount,
@@ -118,6 +133,8 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
             access_water=escaped/mass,mechanically_closed=bool(phase and rupture is None)))
         history.append(dict(sec=t,force_N=round(force,3),open=round(open_area,4),
             released_mg=round(escaped,3),saliva_mg=saliva,maltose_mg=sugar,starch_used_mg=used))
+        if path or broken:
+            history[-1].update(broken427=len(broken),crisp427=remaining/mass)
         if drink and i>=10:break
         if n>=1 and rows[-1]['area_mm2']<=2.2 and rows[-1]['crisp']<.15 and (not phase or rupture is not None) and (saliva+escaped)/mass+.12*meal['water']/mass>=.08:
             break
@@ -133,7 +150,7 @@ def process(parts,portions,skin,inner,phase,surface,lift,bite,liquid):
     bolus['sugar']+=end['maltose_mg']
     if sum(bolus.values())!=mass+end['saliva_mg'] or min(bolus.values())<0:
         raise ValueError('bolus imbalance')
-    return dict(**({"load423":(limit,bite)} if mechanics else {}),mobile_salt_mg=liquid_salt,food_mg=meal,spill_mg=spill,bolus_mg=bolus,threshold_N=limit,
+    return dict(**({"hz427":hz} if layered else {}),**({"load423":(limit,bite)} if mechanics else {}),mobile_salt_mg=liquid_salt,food_mg=meal,spill_mg=spill,bolus_mg=bolus,threshold_N=limit,
                 event=event,rupture_s=rupture,liquid_mg=liquid,peak_mg=peak,peak_s=peak_time,
                 residual_mg=free-escaped,samples=samples)
 

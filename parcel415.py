@@ -327,7 +327,7 @@ class MealGraph(Graph):
         self.edges=deepcopy(p.edges)
 
 
-def eat(p,count=8,limit=None,*,slices=None,mechanics=False):
+def eat(p,count=8,limit=None,*,slices=None,mechanics=False,fracture_path=()):
     """Cut across a tapered parcel. Each bite consumes its own actual cell stocks."""
     if not 1<=count<=100 or limit is not None and not 1<=limit<=count:raise ValueError('bite count')
     graph=MealGraph(p)
@@ -352,6 +352,12 @@ def eat(p,count=8,limit=None,*,slices=None,mechanics=False):
     if mechanics:
         from texture423 import response
         for n,c in cells.items():parts[n]["force423"]=response(c).force
+    if fracture_path:
+        if not mechanics or len(set(fracture_path))!=len(fracture_path):raise ValueError("bite path")
+        for i,n in enumerate(fracture_path):
+            from texture423 import fracture
+            f=fracture(cells[n])
+            parts[n]["path427"]=(i,.5*f["force"]*(.4-.36*f["brittle"])*cells[n].mm*(1-cells[n].damage))
     weights={i:round(1000*(1-((2*i+1)/count-1)**2)) for i in range(count)}
     alloc={}
     for n,c in cells.items():

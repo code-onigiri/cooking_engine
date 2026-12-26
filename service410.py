@@ -276,7 +276,7 @@ def sensory(plates):
     for b in bites:
         values=[sum(b['food_mg'].values()),b['food_mg']['salt'],b['mobile_salt_mg'],b['samples'][0]['C'],
                 b['liquid_mg']-b['spill_mg']['water']]
-        if "load423" in b:values.extend([-1,*b["load423"]])
+        if "load423" in b:values.extend([-b.get("hz427",1),*b["load423"]])
         lines.append(' '.join(map(str,values+[s['released_mg'] for s in b['samples']])))
     src=Path(__file__).parent/'physics'/'Sensory410.java'
     raw=subprocess.run(['java','-XX:-UsePerfData','-Xlog:all=warning:stderr',str(src)],input='\n'.join(lines)+'\n',capture_output=True,text=True,check=True)

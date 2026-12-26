@@ -14,10 +14,10 @@ public class Sensory410 {
         double escaped=0,aroma=0,adapt=0,saliva=0,concentration=0;
         boolean mechanical=a[5]<0;
         int start=mechanical?8:5;
-        double cycles=0;
+        double cycles=0,hz=mechanical&&a[5]!=-1?-a[5]:1.2;
         for(int i=start;i<a.length;i++){
-            double sec=(i-start)/10.,chews=1.2*sec;
-            if(mechanical&&i>start)cycles+=.12*min(2.,a[7]*pow(sin(PI*(chews%1)),2)/a[6]);
+            double sec=(i-start)/10.,chews=hz*sec;
+            if(mechanical&&i>start)cycles+=.1*hz*min(2.,a[7]*pow(sin(PI*(chews%1)),2)/a[6]);
             if(i>start)temp+=(37-temp)*(1-exp(-.012*(1+chews/(8+chews))));
             saliva=rint(sec*3.31*1000/60);
             escaped=a[i];
