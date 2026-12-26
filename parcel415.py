@@ -200,7 +200,8 @@ def mix(items,label):
     return s
 
 
-def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None,clusters=None,porous=None):
+def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=None,continuation=False,pockets=None,metrics=None,clusters=None,porous=None,sorption=False):
+    if sorption and porous is None:raise ValueError("sorption requires porous mode")
     import hashlib
     if clusters is not None and (pockets is not None or metrics is None or len(clusters)!=len(plans)
             or bench):raise ValueError('cluster mode')
@@ -253,7 +254,7 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
         if porous is not None:
             first,gap,radius,connected,diff=porous[i]
             if not (type(first)==type(gap)==int and 0<=first<=sec and 0<=gap<=1800 and 0<radius<=1000 and 0<=connected<=1 and 0<diff<=1e-6) or any(c.ice for c in p.cells.values()):raise ValueError("porous schedule")
-            lines.append(f"pores {first} {gap} {radius} {connected} {diff} {p.cells[p.face].porosity}")
+            lines.append(f"pores {first} {gap} {radius} {connected} {diff} {p.cells[p.face].porosity} {sorption}")
         solve=f'solve {p.face} {p.cavity or "-"} {dt}'
         if not legacy:
             if stop>=round((sec+rest)/dt):raise ValueError('snapshot beyond end')

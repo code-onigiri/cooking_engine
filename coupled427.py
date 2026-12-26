@@ -1,5 +1,6 @@
 """Transient contact graph on Parcel. Edge conductance W/K, seconds, mg."""
-from math import exp, isfinite
+from math import exp, expm1, isfinite
+from ledger428 import Ledger, Structure, LATENT, reserve
 from collections import defaultdict
 from parcel415 import Stock, audit, total
 from meal40 import portion
@@ -19,7 +20,7 @@ def flux(a,b,water,salt):
 
 
 class Contact:
-    def __init__(self,p,*,exposed,setting=(),paths=(),film_mg=0,area=.009):
+    def __init__(self,p,*,exposed,setting=(),paths=(),film_mg=0,area=.009,sorption=False):
         p.validate()
         if exposed not in p.cells or not set(setting).issubset(p.cells) or not 0<area<=1:
             raise ValueError('contact geometry')
@@ -30,6 +31,8 @@ class Contact:
         self.carry=defaultdict(float)
         self.steam=Stock()
         self.base=p.stock()
+        self.ledger=Ledger(p)
+        self.sorption=sorption
         self.pores={}
         self.time=0.
         for i,n in enumerate(paths):
@@ -46,7 +49,16 @@ class Contact:
         if n in self.pores:
             space,bound,_=self.pores[n]
             return min(1,w/max(1,bound+space))
-        return w/c.stock.mass()*(1-.25*c.den)
+        return Structure.read(c).potential(c.stock.mass())
+
+    def cool(self,seconds,ambient=5):
+        """Include a whole-parcel cooling boundary in this session's heat balance."""
+        self.ledger.check(self.p,self.steam)
+        before={n:c.temp for n,c in self.p.cells.items()}
+        self.p.cool(seconds,ambient)
+        self.ledger.loss+=sum(capacity(c)*(before[n]-c.temp) for n,c in self.p.cells.items())
+        self.time+=seconds
+        self.ledger.check(self.p,self.steam)
 
     def advance(self,seconds,heater=0,dt=.25,ambient=22):
         if not (0<dt<=1 and 0<=seconds<=3600 and 0<=heater<=1000 and isfinite(ambient)):
@@ -58,15 +70,19 @@ class Contact:
             self.time+=h
             s=cells[self.exposed]
             cap=capacity(s)
-            s.temp+=(heater-.14*(s.temp-ambient))*h/cap
+            delta=(heater/.14+ambient-s.temp)*(-expm1(-.14*h/cap))
+            self.ledger.input+=heater*h
+            self.ledger.loss+=heater*h-cap*delta
+            s.temp+=delta
             # Latent heat to atmospheric vapour, no mass-free temperature clamp.
             if s.temp>100:
-                m=min(int((s.temp-100)*cap/2.26),s.stock.amount('water'),s.stock.mass()-1)
+                mobile=s.stock.amount("water")-(reserve(s) if self.sorption else 0)
+                m=min(int((s.temp-100)*cap/LATENT),max(0,int(mobile)),s.stock.mass()-1)
                 if m:
                     vapour=portion(s.stock['water'],m)
                     self.steam['water'].update(vapour)
                     s.stock['water'].subtract(vapour)
-                    s.temp-=(2.26+.00418*(100-s.temp))*m/capacity(s)
+                    s.temp-=(LATENT+.00418*(100-s.temp))*m/capacity(s)
             for n in self.setting:
                 c=cells[n]
                 c.den+=max(0,egg_response(c.temp)-c.den)*(1-exp(-h/4))
@@ -88,7 +104,8 @@ class Contact:
                 self.carry[key]-=z
                 src,dst=(a,b) if z>0 else (b,a)
                 w=src.stock.amount('water')
-                m=min(abs(z),w,src.stock.mass()-1)
+                mobile=w-(reserve(src) if self.sorption else 0)
+                m=min(abs(z),max(0,int(mobile)),src.stock.mass()-1)
                 if m:
                     sk=('salt',x,y)
                     self.carry[sk]+=m*src.stock.amount('salt')/w*(1 if z>0 else -1)
@@ -100,4 +117,5 @@ class Contact:
                 c=cells[n]
                 c.wet=min(1,max(0,c.stock.amount('water')-bound)/max(1,room))
         self.p.validate()
+        self.ledger.check(self.p,self.steam)
         audit(self.base,total([self.p.stock(),self.steam]))

@@ -30,7 +30,7 @@ class Coupled(unittest.TestCase):
         c=Contact(p,exposed=p.face,setting=[p.face])
         c.advance(20)
         old=p.cells[p.face].den
-        p.cool(2000)
+        c.cool(2000)
         c.advance(10)
         self.assertGreater(old,.5)
         self.assertEqual(p.cells[p.face].den,old)

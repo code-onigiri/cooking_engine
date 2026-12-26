@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α27
+# cooking_engine v4.0 α28
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α28　料理横断の収支検査と文献比較
+
+[検証報告](research428.md) ・ [38品](results428.csv) ・ [10食材](matrix428.csv) ・ [比熱](validation428.csv) ・ [薄片の乾燥](chips428.csv)
 
 ## v4.0 α27　カツ丼の仕込みから咀嚼まで
 

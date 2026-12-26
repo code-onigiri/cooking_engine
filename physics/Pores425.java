@@ -1,12 +1,19 @@
 /** Optional porous boundary. An interrupted fry keeps the same stocks and edge carries. */
 class Pores425 {
     final int first,gap;
+    final boolean sorption;
+    // Mean of maize and Cyperus GAB parameters. Potato held out.
+    static double retained(Forge24.Cell c){
+        double x=.675*min(1,101.325/Phase419.saturation(c.t));
+        return c.q[3]*.08925*16.5*x/((1-x)*(1+15.5*x));
+    }
     final double radius,connected,saltD;
     final Fry415.Node film=new Fry415.Node("oilfilm");
     final Map<Fry415.Edge,Double> salt=new IdentityHashMap<>();
     long evaporated,hotOil,coldOil,water0;
     double voidMl,porosity,carry,drain,minimum,afterRest,initial;
     Pores425(String[] a){
+        sorption=a.length>7 && Boolean.parseBoolean(a[7]);
         first=Integer.parseInt(a[1]);gap=Integer.parseInt(a[2]);
         radius=Double.parseDouble(a[3]);connected=Double.parseDouble(a[4]);saltD=Double.parseDouble(a[5]);initial=Double.parseDouble(a[6]);
     }
