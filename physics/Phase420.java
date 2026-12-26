@@ -1,5 +1,6 @@
 /** One sealed compliant cavity. gas owns both the vapour and its sub-mg film. */
 class Phase420 extends Phase419 {
+    Coupling421 coupling;
     long ug,up,down,maximum;
     double stretch,input,cooling,reaction,initial,drift,work,breakAt,damage;
     boolean started;
@@ -55,13 +56,14 @@ class Phase420 extends Phase419 {
         damage=max(old,min(.9,max(0,stretch-breakAt)*2));
         if(damage>old)for(var e:f.edges)if(e.x==f.inside&&e.y.id.startsWith("w"))
             e.conductance*=(1-damage)/(1-old);
+        if(coupling!=null)coupling.update(f,this,dt);
         c.t=v.t=(h-work-.001*ug*2.48524)/(c.cap()+v.cap()-.00000228*ug);
         error=max(error,abs(h-c.cap()*c.t-pocket()));
         Forge24.require(ug>=0&&ug<=1000*v.q[0]&&Double.isFinite(c.t));
     }
     double residual;
     @Override void report(){
-        System.out.println("phase "+ug+" "+(1000*gas.c.q[0]-ug)+" "+maximum+" "+up+" "+down+" "+peakP+" "+peakStretch+" "+damage+" "+input+" "+cooling+" "+reaction+" "+work+" "+drift+" "+error);
+        System.out.println("phase "+ug+" "+(1000*gas.c.q[0]-ug)+" "+maximum+" "+up+" "+down+" "+peakP+" "+peakStretch+" "+damage+" "+input+" "+cooling+" "+reaction+" "+work+" "+drift+" "+error+(coupling==null?"":" "+coupling.d.small/1000.0+" "+coupling.d.medium/1000.0+" "+coupling.d.large/1000.0+" "+coupling.factor));
     }
     void save(DataOutputStream w)throws IOException{
         for(double v:new double[]{volume,stiffness,breakAt,residual,stretch,input,cooling,reaction,initial,drift,work,damage,peakP,peakStretch,error,externalJ})w.writeDouble(v);

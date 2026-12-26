@@ -71,7 +71,7 @@ class Parcel:
         for n,c in self.cells.items():
             check(c.stock)
             if (not re.fullmatch('[a-zA-Z0-9_./-]+',n) or n in ('vapor','oil','leak') or c.stock.mass()<=0
-                or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
+                or not isfinite(c.reacted) or c.reacted<0 or not all(map(isfinite,c.params())) or c.mm<=0 or not -1e-8<=c.malt<=c.stock.amount("sugar")+1e-8 or not all(0<=v<=1 for v in (c.den,c.gel,c.enzyme))):
                 raise ValueError(('cell',n))
         for a,b,k in self.edges:
             if a not in self.cells or b not in self.cells or a==b or not isfinite(k) or k<=0:
@@ -109,7 +109,9 @@ class Parcel:
             if q[n]:c.stock.send(s,portion({k:c.stock.amount(k) for k in MASS},q[n]))
             if q[n]:
                 malt=c.malt*s.amount('sugar')/max(1,s.amount('sugar')+c.stock.amount('sugar'))
-                out.cells[n]=replace(c,stock=s,malt=malt)
+                reacted=c.reacted*s.mass()/(s.mass()+c.stock.mass())
+                out.cells[n]=replace(c,stock=s,malt=malt,reacted=reacted)
+                c.reacted-=reacted
                 c.malt-=malt
         for p in [self,out]:
             p.cells={n:c for n,c in p.cells.items() if c.stock.mass()}
@@ -217,8 +219,11 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
             ml,k,*extra=pockets[i]
             if not (0<ml<=10000 and 0<k<=10000):raise ValueError("pocket")
             if extra:
-                if len(extra)!=1 or not 0<=extra[0]<=1 or opened or p.opening or cut:raise ValueError("sealed pocket")
+                if len(extra)>2 or not 0<=extra[0]<=1 or opened or p.opening or cut:raise ValueError("sealed pocket")
                 lines.append(f"precise {ml} {k} {extra[0]}")
+                if len(extra)==2:
+                    if not 0<=extra[1]<=10:raise ValueError("shear")
+                    lines.append(f"couple {extra[1]}")
             else:lines.append(f"phase {ml} {k}")
         for n,c in p.cells.items():
             lines.append(' '.join(map(str,['cell',n,*c.params()])))
@@ -261,7 +266,7 @@ def fry(plans,bench=False,stride=1,*,devices=None,stop=-1,snapshots=None,resume=
                 c=p.cells[n]
                 c.stock=stocks[n]
                 c.temp,c.den,c.gel,c.brown,c.soft,c.burn,c.enzyme=map(float,[t,d,g,b,s,burn,enz])
-                c.reacted=float(reacted)
+                c.reacted+=float(reacted)
                 c.malt=float(malt)
                 changes[n]=tuple(map(int,[used,water,bound,cond]))
         elif line.startswith('#stock411,'):
@@ -335,6 +340,7 @@ def eat(p,count=8,limit=None,*,slices=None):
     rem=deepcopy(p)
     if graph.partial415 and rem.cavity:rem.cut(1)
     for n,c in rem.cells.items():
+        c.reacted*=graph.nodes[n].mass()/c.stock.mass()
         c.malt*=graph.nodes[n].amount('sugar')/max(1,c.stock.amount('sugar'))
         c.stock=graph.nodes[n]
     rem.cells={n:c for n,c in rem.cells.items() if c.stock.mass()}

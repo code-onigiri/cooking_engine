@@ -181,6 +181,7 @@ class Fry415 {
                 f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
             case "precise" -> f.phase=new Phase420(Double.parseDouble(a[1]),Double.parseDouble(a[2]),Double.parseDouble(a[3]));
+            case "couple" -> ((Phase420)f.phase).coupling=new Coupling421(Double.parseDouble(a[1]));
             case "phase" -> f.phase=new Phase419(Double.parseDouble(a[1]),Double.parseDouble(a[2]));
             case "cell" -> {current=new Node(a[1]);current.read(a);f.nodes.put(current.id,current);}
             case "source" -> current.add(a);
