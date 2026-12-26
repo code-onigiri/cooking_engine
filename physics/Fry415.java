@@ -87,6 +87,7 @@ class Fry415 {
     Node surface,inside;
     Vessel416 mode;
     Phase419 phase;
+    Pores425 pores;
     void fry(double dt){
         double diff=(2.62+.8*Forge24.clamp01((temp-155)/30))*1e-8;
         Forge24.Cell skin=surface.c;
@@ -95,8 +96,8 @@ class Fry415 {
     void step(double dt,int j,double diff,Forge24.Cell skin){
             Phase420 ledger=phase instanceof Phase420 a?a:null;
             if(ledger!=null)ledger.start(this);
-            boolean hot=j*dt<seconds;
-            for(Edge e:edges)e.step(dt,diff);
+            boolean hot=pores==null?j*dt<seconds:pores.hot(this,j*dt);
+            for(Edge e:edges){e.step(dt,diff);if(pores!=null)pores.transport(e,dt);}
             double h=hot?(mode==null?280:mode.h):12;
             if(mode!=null)mode.top(this,dt,hot);
             double flux=(hot?temp-skin.t:22-skin.t)*skin.cap()*Forge24.rate(dt*h*area/skin.cap());skin.heat(flux);
@@ -131,12 +132,14 @@ class Fry415 {
                     long m=min((long)((c.t-100)*c.cap()/2.26),min(c.q[W],c.mass()-1));
                     if(m>0){
                         c.heat(-2.26*m);
+                        if(pores!=null&&n==surface)pores.evaporated+=m;
                         c.origin.move(steam.c.origin,W,m,c.q[W]);
                         steam.c.add(W,m,c.t);c.q[W]-=m;
                         if(hot&&(mode==null||mode.fat))surface.wetOil+=m*.15768347563;
                     }
                 }
             }
+            if(pores!=null){pores.update(this,dt,j*dt,hot);return;}
             if(mode!=null&&!mode.fat){if(ledger!=null)ledger.check(this);return;}
             if(hot&&(mode==null||!mode.continuation))stick+=area/.014*2324.2478*exp(-j*dt/7.)*Forge24.rate(dt/7.);
             long n=(long)(stick+surface.wetOil*(hot?.25:1));
@@ -183,6 +186,7 @@ class Fry415 {
                 if(f.mode==null||f.mode.fat){
                 f.oil.c.t=f.temp;f.oil.c.add(F,500000,f.temp);f.oil.c.origin.add(a[6],F,500000);}
             }
+            case "pores" -> f.pores=new Pores425(a);
             case "void" -> {
                 if(f.phase==null)f.phase=new Cluster422();
                 ((Cluster422)f.phase).sites.add(new Cluster422.Site(a[1],Double.parseDouble(a[2]),Double.parseDouble(a[3]),Double.parseDouble(a[4])));
@@ -200,6 +204,7 @@ class Fry415 {
                 long start=System.nanoTime();
                 if(a.length>4)f=Vessel416.advance(f,a);else f.fry(Double.parseDouble(a[3]));
                 System.out.println("elapsed "+(System.nanoTime()-start));
+                if(f.pores!=null)f.pores.finish(f);
                 for(Node n:f.nodes.values())f.emit(n);
                 if(f.phase!=null){f.phase.report();if(f.phase instanceof Cluster422 z){for(var site:z.sites)f.emit(site.gas);}else f.emit(f.phase.gas);}
                 f.emit(f.oil);f.emit(f.steam);f.emit(f.leak);

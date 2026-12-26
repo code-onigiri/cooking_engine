@@ -1,6 +1,10 @@
-# cooking_engine v4.0 α24
+# cooking_engine v4.0 α25
 
 調理と食べる過程を追う Minecraft 向け研究試作。Python の官能評価層と、従来の Java 21 調理・口内物理エンジンを収録。Mod 本体、食品安全や嚥下の医療用モデルではありません。
+
+## v4.0 α25　衣の空隙・二度揚げ・呈味成分の移動
+
+[研究ノート](research425.md) ・ [揚げ比較](results425.csv) ・ [つゆ](dip425.csv) ・ [成分移動](transfer425.csv) ・ [吸液](bread425.csv)
 
 ## v4.0 α24　付着・吸液・食感
 

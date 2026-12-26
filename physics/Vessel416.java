@@ -145,7 +145,7 @@ class Vessel416 {
             f=s.f;j=s.tick;
         }
         normalize(f);
-        long end=round((f.seconds+f.rest)/dt);
+        long end=round((f.seconds+f.rest+(f.pores==null?0:f.pores.gap))/dt);
         double diff=(2.62+.8*Forge24.clamp01((f.temp-155)/30))*1e-8;
         for(;j<end;j++){
             if(j==stop)System.out.println("snapshot "+Base64.getEncoder().encodeToString(save(f,j,dt)));
