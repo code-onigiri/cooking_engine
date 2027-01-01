@@ -1,0 +1,122 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+group = 'cooking.engine'
+version = '5.362.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    if (project.hasProperty('jeiMaven')) maven { url = uri(project.property('jeiMaven')) }
+    maven { url = 'https://maven.blamejared.com/'; content { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config' } }
+}
+
+dependencies {
+    if (project.hasProperty('farmersDelightJar')) {
+        def fd = file(project.property('farmersDelightJar'))
+        if (!fd.isFile()) throw new GradleException("Farmer's Delight jar not found: $fd")
+        runtimeOnly files(fd)
+    }
+    compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.76.1.484'
+    if (!project.hasProperty('withoutJei') && !project.hasProperty('gameTests')) {
+        runtimeOnly('mezz.jei:jei-1.21.1-neoforge:19.76.1.484') { transitive = false }
+        runtimeOnly('net.mezzdev.config:mezz_config-1.21.1-neoforge:0.7.1') { transitive = false }
+    }
+}
+
+neoForge {
+    version = '21.1.264'
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+        gameTestServer { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', 'cooking_engine' }
+    }
+    mods {
+        cooking_engine { sourceSet sourceSets.main }
+    }
+}
+
+// Use the same source and resources as the standalone CLI, without a second engine jar at runtime.
+def engine = file("../dist/cooking-engine-${version}.jar")
+tasks.register('engineJar', Exec) {
+    workingDir '..'
+    commandLine 'sh', 'build50.sh', '--engine-only'
+    inputs.files(fileTree('../java'), fileTree('../physics'), file('../minecraft/survival.tsv'), file('../build50.sh'),
+        fileTree('..') { include '*.csv', '*.html', '*.js', 'art/serving/*', 'art/curry/comparison/beef.txt' })
+    outputs.file(engine)
+}
+sourceSets.main.output.dir(layout.buildDirectory.dir('engine'), builtBy: 'unpackEngine')
+tasks.register('unpackEngine', Sync) {
+    dependsOn 'engineJar'
+    from zipTree(engine)
+    exclude 'META-INF/**'
+    into layout.buildDirectory.dir('engine')
+}
+tasks.named('compileJava') {
+    dependsOn 'unpackEngine'
+    classpath += files(layout.buildDirectory.dir('engine'))
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+// Run the example scripts at build time, never while filling the Creative inventory.
+def prepared = layout.buildDirectory.dir('generated/prepared')
+tasks.register('prepareFoods', JavaExec) {
+    dependsOn 'compileJava'
+    classpath = files(tasks.named('compileJava').flatMap { it.destinationDirectory }, layout.buildDirectory.dir('engine'))
+    mainClass = 'cooking.engine.PreparedCatalog'
+    maxHeapSize = '512m'
+    outputs.dir(prepared)
+    args prepared.get().file('prepared.bin').asFile
+}
+tasks.named('processResources') {
+    from(tasks.named('prepareFoods')) { into 'cooking' }
+}
+sourceSets {
+    checks {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    if (project.hasProperty('gameTests')) {
+        main.java.srcDir 'src/gameTest/java'
+        main.resources.srcDir 'src/gameTest/resources'
+    }
+}
+tasks.register('testKitchen', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath
+    mainClass = 'cooking.engine.TestKitchenActions'
+    enableAssertions = true
+}
+check.dependsOn 'testKitchen'
+
+tasks.named('jar') {
+    from('../NOTICE') { into 'META-INF' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.register('releaseSources', Zip) {
+    archiveFileName = "cooking_engine-neoforge-1.21.1-${version}-sources.zip"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from('..') {
+        include 'README.md', 'NOTICE', 'DEVELOPMENT.md', 'flake.*', 'build50.sh',
+            'java/**', 'physics/**', 'minecraft/survival.tsv', 'examples/pack524/**',
+            '*432.csv', '*433.csv', '*42.csv', '*46.csv', 'studio515.html', 'viewport515.js',
+            'kitchen522.html', 'kitchen522.js', 'art/serving/serving.png', 'art/serving/ramen.txt',
+            'art/serving/burger.txt', 'art/serving/neoforge52*.png', 'art/serving/neoforge53*.png',
+            'art/serving/neoforge5137.png', 'art/serving/neoforge5147.png',
+            'art/serving/farm5137.png', 'art/serving/gallery5137-region.png',
+            'art/curry/comparison/beef.txt',
+            'neoforge/src/**', 'neoforge/*.gradle', 'neoforge/*.py', 'neoforge/gradlew*', 'neoforge/gradle/**'
+        exclude '**/__pycache__/**', '**/*.class'
+        filesMatching(['neoforge/gradlew', 'build50.sh']) { permissions { unix('755') } }
+    }
+}
+
+tasks.register('release', Copy) {
+    dependsOn 'build'
+    if (project.hasProperty('gameTests')) throw new GradleException('Build release without -PgameTests')
+    into '../dist'
+    from(tasks.named('jar')) { rename { "cooking_engine-neoforge-1.21.1-${version}.jar" } }
+    from(tasks.named('releaseSources'))
+}

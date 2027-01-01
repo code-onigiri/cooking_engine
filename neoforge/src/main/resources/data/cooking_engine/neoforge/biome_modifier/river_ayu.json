@@ -1,0 +1,14 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": [
+    "minecraft:river"
+  ],
+  "spawners": [
+    {
+      "type": "cooking_engine:river_ayu",
+      "weight": 6,
+      "minCount": 3,
+      "maxCount": 5
+    }
+  ]
+}

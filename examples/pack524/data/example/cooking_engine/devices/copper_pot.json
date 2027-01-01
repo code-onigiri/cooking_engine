@@ -1,0 +1,6 @@
+{
+  "base": "pot",
+  "capacity": 1500,
+  "gear": "copper",
+  "gear_mm": 2
+}

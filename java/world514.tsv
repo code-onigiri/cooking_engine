@@ -1,0 +1,28 @@
+握り寿司	scoop rice 42;grip p0 oval;size p0 13 7 4;layer jp10134 24;size p1 16 8 2;drape p1 slice 15 6
+巻き寿司	layer jp09004 5;size p0 20 15 1;scoop rice 80;layer jp10134 25;roll p0 p1 p2
+丼	ware small;scoop rice 175;size p0 17 17 5;layer jp10134 20 16 12;drape p1 slice 12 4;layer jp10134 20 16 16;drape p2 slice 15 4;layer jp10134 20 16 20;drape p3 slice 12 4
+天ぷら	layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 85;pour oil 40;fry p2,p0,p1 60 170;sieve p0,p2 drain
+焼き鳥	layer chicken 35;layer leek 10;layer chicken 35;skewer p0,p1,p2;bake p0,p1,p2 100 180
+ラーメン	ware bowl;layer jp01048 115;pour stock409 355;simmer p1,p0 90 95;layer porkRoast 25 11 13;size p2 7 6 1;layer leek 8 21 14;size p3 5 4 1
+餃子	layer flour 40;size p0 15 12 1;layer mince 25;stuff p0 p1;pinch p0;pan p0,p1 sear 60 160
+炒飯	scoop rice 155;layer egg 35;layer leek 10;size p2 7 6 1;layer jp06214 12;size p3 7 6 1;pan p0,p1,p2,p3 sear 60 170;stir p0,p1,p2,p3
+麻婆豆腐	ware small;layer tofu 100;layer mince 30;pour soy 25;layer jp17073 2;simmer p2,p0,p1,p3 100 95;stir p0,p1,p2,p3 2
+春巻き	layer flour 40;size p0 17 12 1;layer onion 20;layer chicken 20;roll p0 p1 p2;pan p0,p1,p2 sear 80 165
+ケバブ	layer beef 60;layer onion 10;skewer p0,p1;pan p0,p1 sear 85 175
+ピデ	layer flour 80;size p0 17 9 2;layer cheese 35;layer tomato 20;stuff p0 p1 p2;mould p0,p1,p2 boat 23 11;bake p0,p1,p2 120 190
+ドルマ	layer tomato 65;size p0 12 12 4;scoop rice 50;stuff p0 p1;mould p0,p1 cup 13 13
+ギョズレメ	layer flour 70;size p0 16 12 1;layer cheese 30;layer leek 20;fold p0 p1 p2;pan p0 sear 60 160
+パエリア	ware bowl;scoop rice 100;layer fish 35;layer chicken 35;layer tomato 20;pour stock409 75;simmer p4,p0,p1,p2,p3 120 98;stir p0,p1,p2,p3,p4 2
+トルティージャ	layer egg 80;layer potato 60;layer onion 15;stir p0,p1,p2 2;pan p0,p1,p2 sear 80 150
+チュロス	layer flour 60;piping p0 3 10,23 10,12 13,9 19,9 22,12 22,23;pour oil 35;fry p1,p0 90 170;layer sugar 10;dust p2,p0;sieve p0,p1 drain
+ピザ	layer flour 75;layer water 42;knead p0,p1 60;proof p0 1500 31;pizza p0 20;pour tomato 70;layer cheese 8 12 13;size p2 4 3 1;layer cheese 8 19 12;size p3 3 3 1;layer cheese 8 14 20;size p4 4 3 1;layer cheese 8 20 18;size p5 3 4 1;bake p0,p1,p2,p3,p4,p5 120 190
+パスタ	layer jp01064 100;pour tomato 40;layer cheese 15;dust p2,p0
+ラザニア	layer flour 40;layer water 20;knead p0,p1 50;size p0 15 11 1;layer tomato 30;size p1 14 10 1;layer mince 25;size p2 14 10 2;layer flour 40;layer water 20;knead p3,p4 50;size p3 15 11 1;layer cheese 35;size p4 14 10 1;bake p0,p1,p2,p3,p4 120 180
+ラビオリ	layer flour 40;size p0 12 10 1;layer cheese 25;wrap p0 p1;mould p0,p1 sealed 14 13;pour water 120;simmer p2,p0,p1 120 96;sieve p0,p2 drain
+オムレツ	layer egg 90;size p0 19 14 2;layer cheese 20 20 16;size p1 6 9 1;layer onion 10 20 16;size p2 5 7 1;pan p0,p1,p2 sear 75 145;pleat p0,p1,p2 pocket
+クレープ	layer flour 50;size p0 18 18 1;layer egg 25;layer milk 40;layer sugar 8;pan p0,p1,p2 sear 60 145;pleat p0,p1,p2,p3 fan
+キッシュ	layer flour 60;layer water 24;knead p0,p1 35;pizza p0 18;layer egg 45;layer cream 25;layer cheese 25;mould p0,p1,p2,p3 tart 19 19;bake p0,p1,p2,p3 120 180
+クロワッサン	layer flour 80;size p0 15 10 2;layer butter 30;fold p0 p1;crescent p0,p1;bake p0,p1 120 180
+ハンバーガー	layer mince 80;size p0 13 13 3;pan p0 sear 95 175;pan p0 flip;pan p0 sear 85 165;layer jp01213 45;size p3 15 15 2;move p0 16 16;layer tomato 20;size p4 12 12 1;layer jp06312 10;size p5 14 14 1;layer jp01213 55;size p6 15 15 3;settle
+ホットドッグ	layer jp01034 50;size p0 17 11 4;layer jp11186 45;pour ketchup 8;slot p0,p1,p2
+サンドイッチ	layer loaf 45;layer jp11176 25;layer cheese 18;layer tomato 25;layer jp06312 12;layer loaf 45

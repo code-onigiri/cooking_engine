@@ -1,0 +1,8 @@
+use bowl pot
+add stock409 300 90
+add jp01048 150 90 3
+add pork 44 75 6
+add egg 30 80 12
+add jp06227 4 20 3
+add jp09004 2 20 1
+serve bowl

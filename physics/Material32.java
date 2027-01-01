@@ -93,11 +93,12 @@ class Material32 extends PanLayers31 {
     }
     void contact(Forge24.Body b,Forge24.Cell bath,double dt,double stir){
         Forge24.Cell a=cells[0];
+        double leak=1+2*Forge24.clamp01(b.prepDamage);
         if(bath.q[0]>0){
             double g=.001*b.mass()*b.active();
             Forge24.exchange(a,bath,g*.50*Forge24.clamp01(bath.q[0]/(.5*b.mass()+1))*(1+stir),dt);
             if(a.q[0]>0){
-                double r=Forge24.rate(dt*(.005+.018*stir)*b.active());
+                double r=Forge24.rate(dt*(.005+.018*stir)*b.active()*leak);
                 for(int j=0;j<2;j++){
                     int k=j==0?5:4;
                     double amount=(bath.q[k]*(double)a.q[0]-a.q[k]*(double)bath.q[0])/(a.q[0]+bath.q[0]);
@@ -130,7 +131,7 @@ class Material32 extends PanLayers31 {
         double muscle=Forge24.clamp01((a.q[2]/(double)a.mass()-.10)*12)*Forge24.clamp01(1-4.*a.q[3]/a.mass());
         double free=max(0,a.q[0]-a.bound());
         if(axis!=0)muscle*=Forge24.retentionFactor(100.*a.q[5]/a.mass());
-        dripCarry[i]+=free*muscle*a.den*Forge24.rate(.023*dt*fraction);
+        dripCarry[i]+=free*muscle*a.den*Forge24.rate(.023*dt*fraction*(1+2*Forge24.clamp01(b.prepDamage)));
         long water=min((long)free,(long)dripCarry[i]);
         dripCarry[i]-=floor(dripCarry[i]);
         if(water>0){
@@ -141,7 +142,7 @@ class Material32 extends PanLayers31 {
                 dripMg+=Forge24.move(a,bath,k,mg);
             }
             long moved=Forge24.move(a,bath,0,water);
-            dripMg+=moved;b.released+=moved;
+            dripMg+=moved;b.released+=moved;b.prepWaterBath+=moved;
         }
     }
     final Forge24.Cell[] cells;
@@ -259,7 +260,7 @@ class Material32 extends PanLayers31 {
             if(c.t>100&&c.q[0]>0){
                 b.shell.heat((c.t-100)*c.cap());c.t=100;
             }
-            c.freeze(0,dt);c.chemistry(dt,0);c.react(dt);
+            c.freeze(0,dt);c.chemistry(dt,0);c.react(dt,b.prepDamage);
         }
         project(b);
     }

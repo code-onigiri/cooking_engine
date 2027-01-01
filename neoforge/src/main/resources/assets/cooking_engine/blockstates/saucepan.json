@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "cooking_engine:block/saucepan", "y": 0}, "facing=east": {"model": "cooking_engine:block/saucepan", "y": 90}, "facing=south": {"model": "cooking_engine:block/saucepan", "y": 180}, "facing=west": {"model": "cooking_engine:block/saucepan", "y": 270}}}

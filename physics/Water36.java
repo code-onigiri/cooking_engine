@@ -4,6 +4,7 @@
 class Water36 {
     Flow37 flow;
     final Material32 grid;
+    final Forge24.Body body;
     final double[] initial, excess, capacity;
     final double[][] transitions;
     final double[] residual=new double[2];
@@ -14,6 +15,7 @@ class Water36 {
 
     Water36(Material32 m,Forge24.Body b,boolean muscle){
         grid=m;
+        body=b;
         meat=muscle;
         initial=new double[m.n];
         excess=new double[m.n];
@@ -43,6 +45,7 @@ class Water36 {
                 *Forge24.retentionFactor(100.*c.q[5]/max(1,c.mass()));
             if(grid.tissue!=null)
                 squeeze=grid.tissue.step(i,c.t,dt)*Forge24.retentionFactor(100.*c.q[5]/max(1,c.mass()));
+            if(!meat)squeeze+=.15*body.prepDamage*c.soft;
             double compression=.35*kPa/(10+kPa);
             double grain=min(.303*c.q[3],starchDemand*grid.volume[i]);
             double uptake=grain+(starchDemand*grid.volume[i]-grain)*c.gel;
@@ -65,6 +68,7 @@ class Water36 {
         double drive=excess[i]+osm*initial[i];
         if(drive<0 && bath.q[0]==0)return;
         double k=.002+.006*Forge24.clamp01(starchDemand/grid.initialMg)+(.018*(1-exp(-pressure/10.)))+.014*Forge24.clamp01((c.t-35)/40);
+        k*=1+2*Forge24.clamp01(b.prepDamage);
         if(grid.tissue!=null)k*=grid.tissue.permeability(i);
         double dose=k*dt*.3/grid.volume[i];
         double request=residual[side]+drive*Forge24.rate(dose);
@@ -75,7 +79,7 @@ class Water36 {
             long sent=flow==null?Forge24.move(c,bath,0,min(mg,available)):
                 flow.transport(c,bath,min(mg,available),i==0?0:grid.n,1);
             outgoing+=sent;
-            b.released+=sent;
+            b.released+=sent;b.prepWaterBath+=sent;
             if(i==0)grid.dripMg+=sent;
         }else if(mg<0){
             long take=min(-mg,max(0,(long)(bath.q[0]-bath.ice)));

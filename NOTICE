@@ -1,0 +1,22 @@
+Cooking Engine — Minecraft 1.21.1 / NeoForge
+
+Original mod code and original assets: All Rights Reserved, as stated in
+META-INF/neoforge.mods.toml. This source archive does not grant permission
+to redistribute the project. Third-party content retains its own terms.
+
+出典：文部科学省「日本食品標準成分表（八訂）増補2023年」
+https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html
+本表、炭水化物成分表、有機酸成分表を食品番号で結合し、ゲーム用に加工。
+食品名の英訳、物性の推定、ゲーム内の評価は本プロジェクトによるものです。
+
+Food data adapted from the Ministry of Education, Culture, Sports, Science
+and Technology, Japan (MEXT), Standard Tables of Food Composition in Japan,
+Eighth Revised Edition, 2023 supplement. The joined data, English labels,
+physical approximations and gameplay ratings are not official MEXT guidance.
+Not for medical use or food safety decisions.
+
+Minecraft is a trademark of Mojang Studios. Not an official Minecraft
+product. Not approved by or associated with Mojang or Microsoft.
+Minecraft, NeoForge, Just Enough Items and Farmer's Delight are not bundled.
+The Gradle Wrapper in the source archive is distributed under Apache-2.0;
+see the wrapper notices and https://www.apache.org/licenses/LICENSE-2.0 .

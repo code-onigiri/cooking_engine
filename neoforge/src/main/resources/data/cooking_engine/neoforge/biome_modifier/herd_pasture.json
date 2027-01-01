@@ -1,0 +1,53 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": [
+    "minecraft:plains",
+    "minecraft:sunflower_plains",
+    "minecraft:meadow",
+    "minecraft:savanna"
+  ],
+  "spawners": [
+    {
+      "type": "cooking_engine:herd_wagyu",
+      "weight": 4,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "cooking_engine:herd_porker",
+      "weight": 4,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "cooking_engine:herd_hen",
+      "weight": 4,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "cooking_engine:herd_quail",
+      "weight": 4,
+      "minCount": 2,
+      "maxCount": 5
+    },
+    {
+      "type": "cooking_engine:herd_guinea_fowl",
+      "weight": 3,
+      "minCount": 2,
+      "maxCount": 4
+    },
+    {
+      "type": "cooking_engine:herd_jersey",
+      "weight": 4,
+      "minCount": 2,
+      "maxCount": 4
+    },
+    {
+      "type": "cooking_engine:herd_spotted",
+      "weight": 3,
+      "minCount": 2,
+      "maxCount": 3
+    }
+  ]
+}

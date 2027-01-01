@@ -1,0 +1,349 @@
+片面焼き	layer beef 180;size p0 12 10 7;pan p0 sear 140 230;section p0 x 16 4
+両面焼き	layer beef 180;size p0 12 10 7;pan p0 sear 70 230;pan p0 flip;pan p0 sear 70 230;section p0 x 16 4
+休ませて切る	layer beef 180;size p0 12 10 7;pan p0 sear 70 230;pan p0 flip;pan p0 sear 70 230;residual p0 180;section p0 x 16 4
+薄切りの火入れ	layer beef 180;size p0 12 10 2;pan p0 sear 140 230;section p0 x 16 4
+厚切りを弱火で	layer beef 180;size p0 12 10 7;pan p0 sear 140 150;section p0 x 16 4
+厚切りを長く焼く	layer beef 180;size p0 12 10 7;pan p0 sear 260 230;section p0 x 16 4
+揚げたての衣	layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 85;layer oil 40 16 24;size p2 4 4 1;fry p2,p0,p1 60 170
+湿気を吸った衣	layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 85;layer oil 40 16 24;size p2 4 4 1;fry p2,p0,p1 60 170;store room 240
+衣の一部を浸す	ware pot;layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 85;layer oil 40 16 24;size p2 4 4 1;fry p2,p0,p1 60 170;layer water 15;size p3 5 4 1;soak p3,p0 30
+はがれた衣	layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 5;layer oil 40 16 24;size p2 4 4 1;fry p2,p0,p1 360 195
+煮て縮む肉	ware pot;pour water 500;layer beef 65;size p1 12 8 4;simmer p0,p1 600 100
+煮て丸くなる芋	ware pot;pour water 500;layer potato 65;size p1 12 8 4;simmer p0,p1 600 100
+煮てほぐれる魚	ware pot;pour water 500;layer fish 65;size p1 12 8 4;simmer p0,p1 600 100
+煮て割れる豆腐	ware pot;pour water 500;layer tofu 65;size p1 12 8 4;simmer p0,p1 600 100
+短い発酵で焼く	layer flour 100;layer water 55;knead p0,p1 40;size p0 12 8 2;dough p0 work 65;dough p0 fold 2;proof p0 120 32;bake p0 180 200;section p0 x 16 4
+膨らんだパンの断面	layer flour 100;layer water 55;knead p0,p1 40;size p0 12 8 2;dough p0 work 65;dough p0 fold 2;proof p0 1800 32;bake p0 180 200;section p0 x 16 4
+常温で乳化して一分	ware pot;layer water 180;layer oil 25;whisk p0,p1 emulsify 180;rest p0,p1 60
+熱いまま乳化して一分	ware pot;layer water 180;reduce p0 240 110;layer oil 25;whisk p0,p1 emulsify 180;rest p0,p1 60
+とろみのある熱いソース	ware pot;layer water 180;layer flour 12;phase p0,p1 thicken 240
+とろみのある冷たいソース	ware pot;layer water 180;layer flour 12;phase p0,p1 thicken 240;store chill 1800
+沈みかけの粉	ware pot;layer water 180;layer flour 12;phase p0,p1 settle 20
+沸かす前のミルク	ware small;pour milk 480;reduce p0 90 90
+吹きこぼれたミルク	ware small;pour milk 480;reduce p0 240 150
+鍋底の焦げ付き	pour ketchup 145;reduce p0 240 165
+一枚のパティ	layer jp01213 60;layer mince 85;size p1 14 14 3;layer cheese 12;size p2 12 12 1;bake p1 210 175;layer jp01213 60
+三枚のパティ	layer jp01213 60;layer mince 85;size p1 14 14 3;layer cheese 12;size p2 12 12 1;layer mince 85;size p3 14 14 3;layer cheese 12;size p4 12 12 1;layer mince 85;size p5 14 14 3;layer cheese 12;size p6 12 12 1;bake p1,p3,p5 210 175;layer jp01213 60
+薄いトマトを挟む	layer loaf 80;layer tomato 60 12 16;size p1 8 8 1;layer loaf 65
+厚いトマトを挟む	layer loaf 80;layer tomato 60 12 16;size p1 8 8 5;layer loaf 65
+重みで広がるご飯	scoop rice 150;layer mince 150
+ご飯に絡んだソース	scoop rice 120;pour ketchup 42
+米粒の間に残ったソース	scoop rice 120;pour ketchup 42;eat ketchup 42
+パンの吸水 5秒	layer loaf 80;size p0 10 10 4;layer water 60;size p1 4 4 1;hydrate p1,p0 5;eat p1 60;section p0 x 16 4
+パンの吸水 180秒	layer loaf 80;size p0 10 10 4;layer water 60;size p1 4 4 1;hydrate p1,p0 180;eat p1 60;section p0 x 16 4
+剥がした揚げ衣	layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 50;detach p1,p0 20
+剥がした卵	layer loaf 60;size p0 8 8 2;layer egg 20;size p1 8 8 1;detach p1,p0 30
+剥がしたとろけるチーズ	layer loaf 60;size p0 8 8 2;layer cheese 20;size p1 8 8 1;bake p1 90 180;detach p1,p0 30
+剥がしたソース	layer loaf 60;size p0 8 8 2;layer ketchup 20;size p1 8 8 1;detach p1,p0 30
+山盛りのご飯	scoop rice 120;heap p0 7 0
+左に寄せた山盛り	variant 67;scoop rice 120;layer onion 30;heap p0,p1 8 -70
+右に寄せた山盛り	variant 67;scoop rice 120;layer onion 30;heap all 8 70
+バーガーの断面	layer jp01213 45;layer mince 80;size p1 14 14 3;bake p1 210 175;layer tomato 20;layer jp06312 10;layer jp01213 55;section all x 16 5
+サンドイッチの断面	layer loaf 45;layer jp11176 25;layer cheese 18;layer tomato 25;layer jp06312 12;layer loaf 45;section all z 16 5
+巻き寿司の断面	layer jp09004 5;size p0 20 15 1;scoop rice 80;layer jp10134 25;roll p0 p1 p2;section all z 16 5
+ラザニアの断面	layer flour 40;layer water 20;knead p0,p1 50;size p0 15 11 1;layer tomato 30;size p1 14 10 1;layer mince 25;size p2 14 10 2;layer flour 40;layer water 20;knead p3,p4 50;size p3 15 11 1;layer cheese 35;size p4 14 10 1;bake p0,p1,p2,p3,p4 120 180;section all z 16 5
+全層をかじる	layer jp01213 45;layer mince 80;size p1 14 14 3;bake p1 210 175;layer tomato 20;layer jp06312 10;layer jp01213 55;bite 16 20 5
+すすりかけのうどん	ware bowl;layer jp01039 105;pour stock409 260;lift p0 13 chopsticks;slurp p0 22;slurp p0 35
+少なくなっただし	ware bowl;pour stock409 300;eat soup 180
+飲み干しただし	ware bowl;pour stock409 300;eat soup 180;eat soup 120
+蒸したにんじん	layer jp06214 65;size p0 10 7 4;steam p0 180 98
+蒸しなす	layer jp06191 65;size p0 10 7 4;steam p0 180 98
+蒸した赤ピーマン	layer jp06247 65;size p0 10 7 4;steam p0 180 98
+蒸した青ピーマン	layer jp06245 65;size p0 10 7 4;steam p0 180 98
+蒸した玉ねぎ	layer onion 65;size p0 10 7 4;steam p0 180 98
+傾けた水	ware pan;layer water 40;size p0 6 6 3;pool p0 4;work p0 tilt 30 right
+傾けた油	ware pan;layer oil 40;size p0 6 6 3;pool p0 4;work p0 tilt 30 right
+傾けた濃いソース	ware pan;layer ketchup 40;size p0 6 6 3;pool p0 4;work p0 tilt 30 right
+冷やしてから傾けた油	ware pan;layer oil 40;size p0 6 6 3;store chill 86400;pool p0 4;work p0 tilt 30 right
+ピザのチーズ 5g	layer flour 75;layer water 42;knead p0,p1 60;proof p0 1500 31;pizza p0 20;pour tomato 70;layer cheese 5;top p2,p1 scatter 0;bake p0,p1,p2 120 190
+ピザのチーズ 30g	layer flour 75;layer water 42;knead p0,p1 60;proof p0 1500 31;pizza p0 20;pour tomato 70;layer cheese 30;top p2,p1 scatter 0;bake p0,p1,p2 120 190
+ピザのチーズ 100g	layer flour 75;layer water 42;knead p0,p1 60;proof p0 1500 31;pizza p0 20;pour tomato 70;layer cheese 100;top p2,p1 scatter 0;bake p0,p1,p2 120 190
+焦げ目のついたチーズ	layer loaf 75;size p0 14 10 3;layer cheese 32;top p1,p0 tear;bake p0,p1 230 210
+冷めたチーズトースト	layer loaf 75;size p0 14 10 3;layer cheese 32;top p1,p0 tear;bake p0,p1 100 175;store chill 3600
+パンにちぎったチーズ	layer loaf 75;size p0 14 10 3;layer cheese 32;top p1,p0 tear
+左に寄せた薬味	scoop rice 120;layer leek 12;top p1,p0 sprinkle -90
+右に寄せた薬味	scoop rice 120;layer leek 12;top p1,p0 sprinkle 90
+パンにハムを散らす	layer loaf 75;size p0 14 12 3;layer ham 26;top p1,p0 scatter
+箸の先でつまむ	layer tofu 10;size p0 2 2 2;pluck 14 16 2
+フォークで最後の一口	layer potato 8;size p0 2 2 2;pierce 14 16 3
+最後のひとすくい	ware bowl;layer jp01048 115;pour stock409 355;slurp p0 115;eat soup 350;spoon 16 16 4
+スープを飲み干す	ware bowl;pour stock409 12;spoon 16 16 6;swallow
+丼の底に収まる具	ware donburi;scoop rice 100;layer beef 60;size p1 10 7 2;work p1 place 16 16 1;pan p1 sear 80 160
+和皿にずらして重ねる	ware japanese;layer ham 65;size p0 9 6 2;work p0 place 12 15 0;layer ham 35;size p1 8 6 1;work p1 place 18 17 1
+銅のフライパン	ware pan;layer beef 90;size p0 11 8 3;vessel p0 copper 2 open 90 185
+蓋付きの土鍋	ware stockpot;layer potato 85;vessel p0 clay 5 lid 60 165
+包丁とにんじん	equip knife;layer jp06214 80;knife p0 cut 3 x
+菜箸と豆腐	layer tofu 50;size p0 7 6 4;equip sticks
+お玉とだし	pour stock409 140;equip ladle
+ヘラと目玉焼き	layer egg 55;pan p0 sear 80 170;equip spatula
+トングとステーキ	layer beef 85;size p0 12 8 3;pan p0 sear 90 185;equip tongs
+泡立て器とクリーム	layer cream 80;equip whisk;whisk p0 foam 65
+和皿の鮭	ware japanese;layer jp10134 95;size p0 12 7 3;pan p0 sear 80 165
+茶碗の白飯	ware ricebowl;scoop rice 105
+牛肉の丼	ware donburi;scoop rice 155;layer beef 70;pan p1 sear 85 185
+洋皿のステーキ	ware western;layer beef 130;size p0 14 9 4;pan p0 sear 120 190;spatula p0 flip;pan p0 sear 60 180
+じゃがいものスープ	ware soup;pour stock409 210;layer potato 60;boil p0,p1 300 100
+グラスの水	ware glass;pour water 180
+重箱のご飯と鮭	ware jubako;scoop rice 120 11 16;layer jp10134 75 22 16
+深鍋の沸騰	ware stockpot;pour stock409 260;layer potato 65;boil p0,p1 540 100
+蒸しパンの湯気	layer loaf 80;steam p0 300 90
+魚を揚げる油跳ね	ware pan;layer fish 50;size p0 11 6 3;pour oil 50;fry p1,p0 120 180
+鉄板の焼き煙	ware pan;layer beef 90;pan p0 sear 120 185
+バターが溶ける	layer butter 50;melt p0 90 95
+ご飯と具の撹拌	scoop rice 80;layer egg 40;layer mince 40;stir p0,p1,p2 3
+ハムを回して重ねる	layer ham 80;size p0 6 8 3;work p0 place 16 16 0;layer ham 30;size p1 4 6 2;work p1 place 16 16 1
+滑らせて段差を下りる	layer ham 80;size p0 6 8 3;layer cheese 30;size p1 4 4 2;work p1 slide 24 16
+フライパンの片側に寄せる油	ware pan;pour oil 24;work p0 tilt 35 right
+焼いて返して洋皿へ	ware pan;pour oil 15;layer beef 85;size p1 9 6 3;pan p1 sear 90 175;spatula p1 flip;work all tilt 30 right;work p1 slide 18 16;pan p1 sear 75 185;replate western
+収穫から洗い物まで	harvest potato 80;store chill 60;prep p0 wash;steam p0 90 100;replate japanese;eat all 1000;washware plate;washware japanese;harvest jp06214 60
+鮭の扇盛り	layer jp10134 100;size p0 10 9 5;carve p0 round 0 2;layout all fan
+ハムの斜め重ね	layer ham 90;size p0 10 8 6;carve p0 round 0 2;layout all overlap
+きゅうりの雁行盛り	layer jp06065 60;size p0 10 6 5;carve p0 round 0 2;layout all stagger
+大根に立てかけた刺身	layer jp06132 70;size p0 10 8 5;layer jp10134 25;size p1 9 6 2;layout p1 lean
+まさばの寄せ盛り	layer jp10154 100;size p0 12 7 5;carve p0 round 0 3;layout all cluster
+シャリに沿う薄切り	scoop rice 32;grip p0 oval;layer jp10134 18;drape p1 slice 13 6
+チーズの垂れたトースト	layer loaf 80;size p0 8 8 5;layer cheese 50;size p1 14 8 2;melt p1 90 95;drape p1 slice 17 8
+葉で包んだ丸いご飯	scoop rice 150;ball p0;layer jp06312 30;drape p1 leaf 18
+皮付き鮭の焼き縮み	layer jp10134 90;size p0 12 8 4;anatomy p0;bake p0 160 180
+牛肉の繊維と焼き色	layer beef 140;size p0 14 9 5;anatomy p0;pan p0 sear 100 185;carve p0 round 0 4
+きつね色の海老天	layer jp10321 45;size p0 14 5 3;layer flour 18;batter p1,p0 85;pour oil 45;fry p2,p0,p1 95 175;sieve p0,p2 drain
+玉ねぎの輪と層	layer onion 95;size p0 12 8 6;carve p0 round 0 3;layout all overlap
+果肉と種の扇盛り	layer jp07006 100;size p0 10 8 5;anatomy p0;carve p0 round 0 2;layout all fan
+鮭の姿と腹の曲線	variant 3;layer jp10134 100;natural p0 fish
+先細りのにんじん	variant 2;layer jp06214 100;natural p0 root
+縦横比の検査例	layer tofu 50;size p0 3 3 15
+アジの姿と尾びれ	layer jp10003 120;natural p0 fish
+脂身付きの牛肉	layer beef 145;natural p0 steak
+豚肉の筋と脂身	layer pork 130;natural p0 auto
+手羽とむねの食べ比べ	layer jp11218 55 16 9;natural p0 wing;layer breastSkin 65 16 22;natural p1 breast
+輪切りを寝かせる	layer jp06214 95;natural p0 auto;carve p0 round 0 3;layout all flat
+輪切りを整列	layer jp06214 95;natural p0 auto;carve p0 round 0 3;layout all row
+にんじんを散らす	layer jp06214 95;natural p0 auto;carve p0 round 0 3;layout all scatter
+ハムを一枚だけ寝かせる	layer ham 80;size p0 8 6 4;carve p0 round 0 2;layout p0 flat
+薄切りを並べる	layer ham 80;size p0 8 6 4;carve p0 round 0 2;layout all row
+ハムを散らす	layer ham 80;size p0 8 6 4;carve p0 round 0 2;layout all scatter
+鮭の切り身を並べる	layer jp10134 105;size p0 12 7 5;carve p0 round 0 3;layout all row
+りんごの切り口	layer jp07176 90;natural p0 fruit;carve p0 round 0 3;layout all row
+アボカドの果肉と種	layer jp07006 95;natural p0 fruit;carve p0 round 0 3;layout all row
+千切りを散らす	layer jp06214 75;size p0 10 6 4;carve p0 julienne 0 2;layout all scatter
+焼いた肉を寝かせる	layer beef 110;size p0 12 7 5;pan p0 sear 80 170;carve p0 round 0 3;layout p0,p2,p3,p4 row
+小鉢のきゅうり	layer jp06065 45;size p0 10 5 5;carve p0 round 0 2;layout all row;replate auto
+尾頭付きのアジ	layer jp10003 145;natural p0 auto
+鶏むね肉の厚み	layer breastSkin 145;natural p0 breast
+骨付きの鶏もも	layer thigh 140;natural p0 thigh
+手羽の関節	layer jp11218 110;natural p0 wing
+リーフレタスの葉脈	layer jp06314 55;natural p0 leaf
+りんごの皮と芯	layer jp07176 130;natural p0 fruit
+アボカドの断面	layer jp07006 130;natural p0 fruit;divide p0 2 x;move p0 10 16;move p1 22 16
+にんじんの輪切り	layer jp06214 95;natural p0 auto;carve p0 round 0 3
+斜めの薄切り	layer jp06214 95;natural p0 auto;carve p0 round 32.5 3
+ごろごろ乱切り	layer potato 120;size p0 12 8 5;carve p0 roll 25 4
+にんじんの千切り	layer jp06214 70;size p0 12 6 4;carve p0 julienne 0 2
+花形の飾り切り	layer jp06214 95;size p0 13 13 3;carve p0 flower 0 3
+揚げ衣の膨らみ	layer fish 60;size p0 14 5 3;layer flour 20;batter p1,p0 85;pour oil 40;fry p2,p0,p1 60 170;sieve p0,p2 drain
+長く煮たじゃがいも	ware pot;pour water 500;layer potato 65;size p1 6 6 5;simmer p0,p1 600 100;simmer p0,p1 600 100
+焼き目と赤身の断面	layer beef 155;size p0 15 10 6;pan p0 sear 90 175;pan p0 flip;pan p0 sear 65 160;carve p0 round 0 4
+炒めた玉ねぎの透け感	layer onion 85;size p0 12 10 3;pan p0 sear 75 135
+にんにくの香味油と艶	layer oil 45;layer jp06223 8;season p0,p1 bloom 90
+小さな豆腐に合う器	layer tofu 55;size p0 5 5 3;replate auto
+横長のパンに合う器	layer loaf 60;size p0 23 12 3;replate auto
+重なったパンと具	layer loaf 60;size p0 15 12 3;layer ham 30;size p1 12 10 2;layer cheese 20;arrange all
+ソースとご飯	scoop rice 140;pour ketchup 30;arrange p0,p1
+つゆをなじませる	ware round;pour stock409 310;layer tofu 75;arrange all
+薄切りを盛り直す	layer jp06214 95;size p0 14 6 5;carve p0 round 0 3;arrange all;replate auto
+煮て透き通った玉ねぎ	ware pot;pour water 500;layer onion 65;simmer p0,p1 300 95
+アボカドの皮と種	layer jp07006 100;size p0 10 8 5;anatomy p0;prep p0 depit;prep p0 peel
+トマトの種取り	layer tomato 90;size p0 8 8 4;anatomy p0;prep p0 deseed
+豚バラの脂と繊維	layer belly 100;size p0 16 10 6;anatomy p0;divide p0 2 x;move p1 22 16
+骨と皮を分けておろす	layer jp10134 90;size p0 12 8 4;anatomy p0;prep p0 fillet
+小麦から製粉	layer jp01014 100;process p0 mill
+玄米から米粉とぬか	layer jp01080 100;process p0 polish;process p0 mill
+ごまの搾油	layer jp05017 80;process p0 oil
+りんごの搾汁	layer jp07176 80;process p0 juice
+塩水から製塩	pour water 100;layer salt 4;process p0,p1 salt
+牛乳からバター	pour milk 200;process p0 cream;process p0 butter
+チーズと乳清	pour milk 160;process p0 cheese
+大豆油と脱脂大豆	layer jp04023 40;process p0 oil
+煮豆から納豆	layer jp04023 40;pour water 60;process p0,p1 boil;process p0 natto
+豆乳とおから	layer jp04023 40;pour water 60;process p0,p1 soak;pour water 180;process p0,p1 grind
+豆乳から湯葉	layer jp04023 40;pour water 60;process p0,p1 soak;pour water 180;process p0,p1 grind;process p0 yuba
+大豆から豆腐	layer jp04023 40;pour water 60;process p0,p1 soak;pour water 180;process p0,p1 grind;process p0 tofu
+大豆から油揚げ	layer jp04023 40;pour water 60;process p0,p1 soak;pour water 180;process p0,p1 grind;process p0 tofu;pour oil 25;process p0,p3 aburaage
+大豆から厚揚げ	layer jp04023 40;pour water 60;process p0,p1 soak;pour water 180;process p0,p1 grind;process p0 tofu;pour oil 25;process p0,p3 atsuage
+米麹を仕込んで味噌に	layer jp04023 40;pour water 60;process p0,p1 boil;layer grain 35;process p1 koji;layer salt 15;process p0,p1,p3 miso
+醤油と搾りかす	layer jp04023 40;pour water 60;process p0,p1 boil;layer jp01012 30;layer jp01116 20;layer salt 20;process p0,p1,p2,p3 shoyu
+唐辛子の香味油	layer oil 40;layer jp17073 3;season p0,p1 bloom 120
+バジルの香りを移す	pour water 120;layer jp17077 3;season p0,p1 steep 300
+鶏肉の塩もみ	layer chicken 100;layer salt 2;season p0,p1 rub 1800
+合わせだれで漬け込む	layer soy 15;layer sugar 5;layer sour 3;season p0,p1,p2 blend 60;layer chicken 100;season p3,p0 marinate 1800
+同じ重さのじゃがいも	layer potato 75 9 16;lot p0 42;layer potato 75 23 16;lot p1 3
+洗って皮をむく	layer potato 80;prep p0 wash;prep p0 peel
+鮭を三枚におろす	layer jp10134 80;prep p0 fillet;move p0 14 11;move p2 18 21
+中骨のだしで煮る	ware bowl;layer jp10134 80;prep p0 fillet;prep p0 aside;prep p2 aside;pour water 300;simmer p3,p1 480 95;prep p1 aside;layer potato 50;simmer p3,p4 120 95;bath p3,p4 10
+鶏の骨抜きと筋切り	layer chicken 100;size p0 12 8 4;prep p0 debone;prep p0 score
+卵の殻を割る	layer egg 60;prep p0 crack
+厚い鉄鍋で余熱調理	layer beef 180;size p0 16 10 4;vessel p0 iron 5 open 90 220;pan p0 flip;vessel p0 iron 5 lid 30 20
+薄い銅鍋で焼く	layer beef 180;size p0 16 10 4;vessel p0 copper 1 open 90 220;pan p0 flip
+折り込んで発酵させる	layer flour 100;layer water 55;knead p0,p1 40;size p0 18 14 1;dough p0 work 65;dough p0 fold 2;dough p0 rise 1800
+うどんを伸ばす	layer flour 100;layer water 55;knead p0,p1 45;dough p0 work 75;noodle p0 strand 5;dough p0 stretch 25
+水と油を乳化	ware pot;layer water 120;layer oil 25;phase p0,p1 emulsify 90
+乳化後の油水分離	ware pot;layer water 120;layer oil 25;phase p0,p1 emulsify 90;phase p0,p1 separate 3600
+粉の沈殿	ware pot;layer water 180;layer flour 12;phase p0,p1 settle 600
+とろみをつけて煮詰める	ware pot;layer water 180;layer flour 12;phase p0,p1 thicken 240;phase p0,p1 reduce 90
+一晩冷やしたご飯を再加熱	scoop rice 80;store chill 43200;reheat p0 180 120
+冷凍保存と解凍	layer beef 100;store freeze 432000;store thaw 14400
+常温での傷み	layer tofu 80;store room 86400
+安定した重ね盛り	layer loaf 65;size p0 15 12 3;layer ham 55;size p1 10 9 3;layer cheese 20;balance all 0 x
+小さな土台と重心	layer loaf 35;size p0 5 5 5;layer loaf 100 21 16;size p1 12 9 4;balance all 0 x
+傾けて滑らせる	layer ham 45;size p0 8 6 2;balance all 48 x
+傾けた高い積み重ね	layer loaf 30;size p0 4 4 1;layer ham 90;size p1 4 4 6;balance all 60 x
+肉にソースを絡める	layer beef 110;size p0 10 8 5;pour ketchup 42 19 16;cascade p1 30 20
+深鉢を右に傾ける	ware bowl;pour stock409 260;cascade p0 30 8
+自重で割れる豆腐	layer loaf 50;size p0 2 4 5;layer tofu 40;size p1 14 4 2;relax p1 120
+せんべいの亀裂	layer jp15058 25;size p0 12 10 1;impact p0 20
+砕けたせんべい	layer jp15058 25;size p0 12 10 1;impact p0 100
+引き伸ばした餅	layer jp01117 70;size p0 9 8 4;pull p0 21
+押して戻るパン	layer loaf 75;size p0 12 10 7;compress p0 85;relax p0 45
+押し跡が残る生地	layer flour 80;layer water 40;knead p0,p1 60;size p0 12 10 7;compress p0 85;relax p0 45
+湿った海苔を剥がす	layer loaf 60;size p0 8 8 2;layer jp09004 5;size p1 6 6 1;layer water 5;size p2 6 6 1;soak p2,p1 120;move p2 8 16;balance p1 55 x;detach p1,p0 100
+蒸してしんなりした白菜	layer jp06233 80;size p0 14 9 4;steam p0 140 100
+油膜と浮き沈み	ware bowl;pour stock409 260;layer potato 65 11 16;boil p0,p1 540 100;layer loaf 20 21 16;pour oil 8;bath p0,p1,p2,p3 1
+焼いた肉の脂と断面	layer beef 90;pan p0 sear 130 190;knife p0 cut 2
+パンの押し切り	layer loaf 80;size p0 12 10 5;knife p0 presscut 2 chef 95 x
+箸で束ねたうどん	ware bowl;layer jp01039 105;pour stock409 260;lift p0 13 chopsticks
+豆腐と汁をすくう	ware bowl;layer tofu 20;size p0 3 3 2;pour stock409 180;spoon 16 16 4
+厚い具を重ね押し	layer loaf 60;size p0 10 10 4;layer tofu 40;size p1 10 10 6;layer loaf 60;size p2 10 10 4;stackpress p0,p1,p2 100 0
+包みを開く	layer jp09004 5;size p0 18 14 1;layer rice 80;layer egg 18;wrap p0 p1 p2;unwrap p0,p1,p2
+開いた皮で包み直す	layer jp09004 5;size p0 18 14 1;layer rice 80;layer egg 18;wrap p0 p1 p2;unwrap p0,p1,p2;rewrap p0,p1,p2
+肉の脂身と魚の皮	layer beef 150 9 16;size p0 10 8 4;layer jp10134 150 23 16;size p1 10 8 4
+にんじんの丸み	layer jp06214 90
+丸いバンズ	layer jp01213 55
+表面を揚げた白身魚	layer fish 60;size p0 14 5 3;layer flour 24;batter p1,p0 90;pour oil 45;fry p2,p0 130 185;sieve p0,p2 drain
+食べ残したご飯とソース	scoop rice 120;pour ketchup 25 17 16;bite 14 19 5
+歯形とパンくず	layer loaf 80;size p0 14 12 4;gnaw 16 10 5
+かじったパンを別の器へ	layer loaf 60;layer ham 22;layer cheese 20;layer loaf 60;gnaw 16 21 4;replate round
+鍋から右へ注ぐ	use pot pot;add water 220;add soy 10;add chicken 90;cook simmer 180 95 0.3;plate;scoop rice 120 18 16;transfer pour pot main 70 12 16 12 0
+鍋から左へ注ぐ	use pot pot;add water 220;add soy 10;add chicken 90;cook simmer 180 95 0.3;plate;scoop rice 120 18 16;transfer pour pot main 70 12 16 12 180
+フライパンから滑らせる	use pan pan;add beef 100;cook sear 80 180 0;plate;transfer slide pan p0 50 14 16 6 0
+切って混ぜて食べる	scoop rice 100;layer leek 20;knife p1 cut 3 x;stir p0,p1,p2,p3 3;bite 16 16 4
+ステーキに目玉焼き	layer beef 140;pan p0 sear 100 180;layer egg 60;pan p1 sear 60 140
+繊維に沿って裂く	layer beef 120;size p0 12 8 2;grain p0 along;shred p0 90
+繊維を断って裂く	layer beef 120;size p0 12 8 2;grain p0 across;shred p0 90
+魚のほぐし身	layer fish 80;size p0 10 8 2;shred p0 80;move p1 7 16
+斜めに垂れるジャム	layer beef 100;size p0 8 8 5;pour jam 45 16 16;trickle p1 12 30
+チーズの糸引き	layer beef 100;size p0 8 8 5;layer cheese 50;melt p1 90 95;trickle p1 12 30
+麺から滴るスープ	ware bowl;layer jp01048 105;pour stock409 260;lift p0 13 chopsticks
+ヘラですくう	layer tofu 80;size p0 8 8 5;handle p0 spatula 40 6
+箸で滑る豆腐	layer tofu 80;size p0 8 8 5;handle p0 sticks 5 6
+トングで潰れた豆腐	layer tofu 80;size p0 8 8 5;handle p0 tongs 95 6
+箸で皮が破れる	layer loaf 80;size p0 12 10 4;layer cream 45;wrap p0,p1;handle p0 sticks 95 5
+豆腐を移して落とす	layer tofu 80;size p0 8 8 5;handle p0 sticks 50 6;drop p0 21 16 6
+落下で割れる黄身	layer egg 60;pan p0 sear 60 140;drop p0 16 16 24
+斜めに押したサンド	layer loaf 60;size p0 10 10 3;layer tofu 40;size p1 10 10 4;layer loaf 60;size p2 10 10 3;lean p2 100 45
+生卵の立体構造	layer egg 60
+半熟の目玉焼き	layer egg 60;pan p0 sear 60 140
+黄身の膜を破る	layer egg 60;pan p0 sear 60 140;breach p0 15
+半熟卵を切る	layer egg 60;pan p0 sear 60 140;knife p0 cut 2 x
+クリームパンを開く	layer loaf 80;size p0 12 10 4;layer cream 45;wrap p0,p1;breach p0,p1 30
+スープ入りの包みを開く	layer flour 80;layer water 40;knead p0,p1 40;size p0 12 10 2;layer stock409 55;wrap p0,p1;breach p0,p1 30
+魚の皮と身	layer fish 90;size p0 14 9 5;knife p0 cut 2 x
+レンコンの断面	layer jp06317 90;size p0 12 12 8;knife p0 cut 2 z
+肉の脂身と焼き目	layer beef 180;size p0 12 10 7;pan p0 sear 140 230;knife p0 cut 2 x
+余熱で休ませた肉	layer beef 180;size p0 12 10 7;pan p0 sear 140 230;residual p0 180;knife p0 cut 2 x
+トマトを押し潰す	layer tomato 90;press p0 95;pool p1 30
+水の自由表面	layer water 60;size p0 4 4 6;pool p0 30
+粘りのあるジャム	layer jam 60;size p0 4 4 6;pool p0 1
+焼いた肉から出た肉汁	layer beef 120;size p0 12 8 3;pan p0 sear 90 185;pool p1 30
+マーブル生地	layer flour 100;layer water 55;knead p0,p1 40;layer cocoa 20;blend p0,p1 12
+ポテトサラダ	layer potato 100;layer jp06065 25;layer jp17042 20;blend p0,p1,p2 75
+細かく混ぜた卵炒飯	scoop rice 100;layer egg 25;layer onion 15;pan p0,p1,p2 sear 60 170;blend p0,p1,p2 95
+豆腐を残して混ぜる	layer tofu 100;layer mince 30;pour soy 15;simmer p2,p0,p1 100 95;stir p0,p1,p2 2;blend p1,p2 85
+チーズの溶着	layer loaf 80;size p0 10 10 4;layer cheese 40;size p1 10 10 2;bake p1 90 180;bond p1,p0 60
+衣の浮き	layer loaf 60;size p0 10 10 3;layer crumb 10;spread p1,p0;bake p1 90 180;bond p1,p0 60
+パンの中まで染み込むソース	layer loaf 60;size p0 10 10 6;layer ketchup 30;spread p1,p0;bond p1,p0 5;bond p1,p0 240
+卵が固まるまで	layer egg 60;pan p0 sear 120 140
+吸水したうどん	ware bowl;layer jp01039 80;pour water 180;hydrate p1,p0 120
+水を吸った米	layer water 120;layer rice 60;hydrate p0,p1 120
+吸水と乾燥を比べる	layer water 60;layer loaf 35;hydrate p0,p1 60;dry p1 300 125
+押したハンバーガー	layer jp01213 45;layer mince 80;size p1 14 14 3;pan p1 sear 90 170;layer tomato 20;layer jp06312 10;layer jp01213 55;squeeze p5 100
+乳化が分離するまで	layer water 30;layer oil 40;whisk p0,p1 emulsify 10;rest p0,p1 90
+煮崩れたじゃがいも	ware pot;pour water 500;layer potato 65;simmer p0,p1 600 100;simmer p0,p1 600 100
+焦げた肉	layer beef 120;pan p0 sear 160 220;pan p0 flip
+伸ばしすぎた皮	layer flour 50;size p0 8 8 2;stretch p0 12 12
+パンにソースを染み込ませる	layer loaf 60;pour ketchup 30;adhere p1,p0 60
+垂れるチーズ	layer loaf 80;size p0 10 10 4;layer cheese 40;size p1 10 10 2;bake p1 90 180;adhere p1,p0 30
+ほぐしたご飯	scoop rice 80;loosen p0 75
+ほぐしたひき肉	layer mince 40;loosen p0 55
+細切りの玉ねぎ	layer onion 30;loosen p0 80
+ほぐした中華麺	layer jp01048 90;loosen p0 65
+盛り足して器を選ぶ	ware auto;scoop rice 110;scoop rice 120;pour stock409 300
+段階的に混ぜる	scoop rice 130;layer egg 35;layer leek 12;stir p0,p1,p2 6
+皿の端から溢れる汁	ware tray;pour stock409 210 20 16;cascade p0 12 65
+パンを伝うはちみつ	layer loaf 70;size p0 12 10 6;pour jp03022 25 21 16;cascade p1 120 25
+一口かじった重ね盛り	layer jp01213 55;layer beef 100;pan p1 sear 85 180;spatula p1 flip;layer cheese 20;layer jp06312 10;layer jp01213 45;bite 13 21 4
+フライ返しで持ち上げる	equip pan;layer beef 120;size p0 12 9 4;pan p0 sear 80 185;spatula p0 flip
+卵の黄身と白身	layer egg 75;size p0 12 10 8;steam p0 240 100;knife p0 cut 2 z
+玉ねぎの層	layer onion 110;size p0 13 13 9;knife p0 cut 2 z
+発酵パンの気泡	layer flour 100;layer water 55;knead p0,p1 60;stretch p0 12 10;proof p0 1800 32;bake p0 150 180;knife p0 cut 2 z
+フライ返しで両面焼き	equip pan;layer beef 120;size p0 12 9 4;pan p0 sear 80 185;spatula p0 flip;pan p0 sear 55 175
+重ねて縦に切る	equip knife;layer loaf 60;layer ham 30;layer cheese 15;layer loaf 50;knife p0,p1,p2,p3 cut 2 x
+重ねて横に切る	equip knife;layer loaf 60;layer ham 30;layer cheese 15;layer loaf 50;knife p0,p1,p2,p3 cut 2 z
+トングでつかむ	equip board;layer ham 40;size p0 8 6 2;tongs p0 grip
+トングで盛り付ける	layer ham 40;size p0 8 6 2;tongs p0 grip;tongs held move 9 13;tongs held release
+鍋を振って返す	equip pan;layer ham 45;size p0 9 6 2;pan p0 toss 70
+フライパンで肉を焼く	equip pan;layer beef 125;size p0 12 9 4;pan p0 sear 100 185
+魚の焼き縮み	equip pan;layer fish 95;size p0 13 7 3;pan p0 sear 120 175
+葉野菜の蒸し煮	equip pot;layer jp06312 80;size p0 15 10 4;steam p0 100 100
+発酵パンの焼き割れ	equip oven;layer flour 100;layer water 55;knead p0,p1 60;stretch p0 12 10;proof p0 1800 32;bake p0 150 180
+縁を残したピザ	equip board;layer flour 65;layer water 35;knead p0,p1 60;proof p0 1500 31;pizza p0 20;pour ketchup 58;layer cheese 8 12 15;size p2 3 4 1;layer cheese 8 19 13;size p3 4 3 1;layer cheese 9 17 19;size p4 4 3 1;bake p0,p1,p2,p3,p4 90 195
+まな板で手延べ麺	equip board;layer flour 95;layer water 45;knead p0,p1 60;noodle p0 strand 6
+包丁で輪切り	equip knife;layer tomato 100;size p0 13 9 6;knife p0 cut 3
+ざるで湯切り	layer jp01039 90;pour water 160;boil p1,p0 90 100;sieve p0,p1 drain;equip sieve
+両手鍋で沸騰	equip pot;pour stock409 260;layer potato 65;boil p0,p1 540 100
+煮詰めたソース	equip pot;pour ketchup 145;reduce p0 240 165
+クリームの泡	equip pot;layer cream 80;whisk p0 foam 65
+乳化と分離	ware pot;equip pot;layer water 90;layer oil 30;whisk p0,p1 emulsify 30;rest p0,p1 240
+肉の余熱でチーズを溶かす	layer beef 130;size p0 12 10 4;pan p0 sear 100 180;layer cheese 18;contact all 60
+パンに肉汁が染みる	layer loaf 55;size p0 13 10 3;layer beef 115;size p1 11 9 4;pan p1 sear 100 175;contact all 90
+味がなじむパン	layer loaf 50;size p0 10 10 3;layer soy 30;size p1 10 10 1;contact all 180
+はみ出すサンド	layer loaf 65;layer ham 40;layer loaf 60;press p0,p1,p2 75
+衣を落とす	layer chicken 80;layer crumb 15;dust p1,p0;shed p1 85
+ご飯にソース	scoop rice 120;pour ketchup 42
+パンに染みるソース	layer loaf 80;size p0 14 12 4;pour ketchup 42
+肉を伝うソース	layer beef 110;size p0 10 8 4;pour ketchup 42 19 16
+深鉢の油膜	ware bowl;pour stock409 240;pour oil 12
+生地を曲げる	layer flour 100;layer water 40;knead p0,p1 60;size p0 14 10 3;flex p0 x 6
+ちぎりパン	layer loaf 80;size p0 15 9 4;tear p0 3
+重さで崩れる豆腐	layer tofu 300;size p0 2 2 5;layer loaf 100;load p0
+押し潰したパン	layer loaf 80;size p0 12 8 6;compress p0 80
+ステーキの断面	layer beef 145;size p0 16 12 7;pan p0 sear 65 180;knife p0 cut 2
+野菜の断面	layer tomato 100;size p0 12 10 8;knife p0 cut 2
+パンの断面	layer loaf 100;size p0 14 12 8;knife p0 cut 2
+箸でつまむ	layer tofu 100;size p0 12 10 4;pluck 16 16 3
+スプーンの一口	scoop rice 120;pour ketchup 30;spoon 16 16 3
+フォークの一口	layer beef 90;size p0 11 9 4;pan p0 sear 70 165;pierce 16 16 3
+かじりかけのサンド	layer loaf 60;layer ham 22;layer cheese 20;layer loaf 60;gnaw 16 21 4
+深鉢の持ち上げうどん	ware bowl;layer jp01039 105;pour stock409 260;lift p0 13 chopsticks
+縮れ麺をすする	ware bowl;layer jp01048 105;pour stock409 230;boil p1,p0 90 100;lift p0 13;slurp p0 22
+そうめんの束	ware bowl;layer jp01044 80;pour water 190;lift p0 12
+ざるそば	ware tray;layer jp01128 115;noodle p0 tangle 4;lift p0 10
+フォーク巻きパスタ	layer jp01064 120;twirl p0 3 12
+葉と薄切り肉	layer loaf 65;layer jp06312 25;drape p1 leaf 21;layer beef 25;pan p2 sear 60 165;drape p2 slice 20
+ひだを寄せた包み蒸し	layer flour 100;layer water 55;knead p0,p1 40;stretch p0 16 12;layer mince 25;stuff p0 p1;crimp p0 pleat;steam p0,p1 180 100
+グリルチキンチーズサンド	layer loaf 55;layer chicken 70;pan p1 sear 150 175;layer cheese 25;layer tomato 25;layer loaf 55
+二種の成形	ware tray;layer tofu 65 8 16;sculpt p0 tube 8;layer mince 60 23 16;sculpt p1 rough 8
+のびるチーズ	layer cheese 50;melt p0 90 95;pull p0 16
+粉から焼きパン	layer flour 100;layer water 55;knead p0,p1 40;stretch p0 12 10;proof p0 1800 32;bake p0 120 160
+粉から蒸し餃子	layer flour 100;layer water 55;knead p0,p1 40;stretch p0 16 12;layer mince 25;stuff p0 p1;pinch p0;steam p0,p1 180 100
+粉から手打ち麺	layer flour 100;layer water 55;knead p0,p1 40;rollingpin p0 1;noodle p0 cut 4;pour water 200;boil p4,p0,p1,p2,p3 120 100
+合わせ粉の手打ちうどん	ware bowl;layer flour 70;layer wheat 30;pour water 45;layer salt 5;knead p0,p1,p2,p3 1;dough p0 work 60;dough p0 rest 1800 20;replate plate;rollingpin p0 1;dough p0 fold 1;noodle p0 width 3
+かんすい入り中華麺	ware bowl;layer wheat 100;pour water 35;layer salt 1;layer kansui 1;knead p0,p1,p2,p3 60;dough p0 rest 1800 20;replate plate;rollingpin p0 1;noodle p0 width 2
+セモリナ粉の卵パスタ	ware bowl;layer semolina 100;layer egg 50;knead p0,p1 60;dough p0 rest 1800 20;replate plate;rollingpin p0 1;noodle p0 width 6
+蒸しじゃがのマッシュ	layer potato 90;steam p0 180 100;mash p0 75
+衣から天ぷら	layer fish 60;size p0 14 5 3;layer flour 24;batter p1,p0 90;pour oil 45;fry p2,p0 90 175;sieve p0,p2 drain
+茹でじゃがいも	pour water 180;layer potato 50;boil p0,p1 120 100
+はちみつの滴下	layer loaf 55 10 16;pour jp03022 30 23 16;drip p1 8 10 16;flow p2 30
+チーズ丼の食べ比べ	ware small;scoop rice 120;layer onion 30;layer cheese 40;eat rice 30;eat rice 30;eat cheese 15
+鍋からカレーライス	use sauce pot;add onion 40;add beef 70;add potato 70;add jp06214 44 20 12;slice p0 slice 2 5;slice p1 dice 3 12;slice p2 wedge 2 12;slice p3 dice 2 10;add water 180;add jp17051 35;cook simmer 360 96 0.35;plate;scoop rice 150 21 16;take pour sauce main 105 12 16;take layer sauce p0 9 9 19;take layer sauce p1 16 12 16;take layer sauce p2 21 13 11;take layer sauce p3 10 8 14;take layer sauce p5 15 14 21;take layer sauce p7 18 9 23;take layer sauce p8 10 15 17
+左右の味見	layer rice 100;size p0 20 12 3;pour soy 8 10 16;pour sugar 6 22 16
+おにぎり	scoop rice 80;layer jp10134 25;grip p0,p1 triangle;layer jp09004 5

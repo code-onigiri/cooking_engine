@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "cooking_engine:block/stockpot", "y": 0}, "facing=east": {"model": "cooking_engine:block/stockpot", "y": 90}, "facing=south": {"model": "cooking_engine:block/stockpot", "y": 180}, "facing=west": {"model": "cooking_engine:block/stockpot", "y": 270}}}

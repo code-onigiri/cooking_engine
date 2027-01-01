@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"equipment","pattern":[" LL","LLL"," TT"],"key":{"L":{"item":"minecraft:leather"},"T":{"item":"minecraft:string"}},"result":{"id":"cooking_engine:kitchen_glove"}}

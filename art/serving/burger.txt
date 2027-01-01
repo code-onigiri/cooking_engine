@@ -1,0 +1,8 @@
+use dish plate
+add jp01213 40 30 15
+add jp06312 9 20 3
+add beef 110 75 12
+add cheese 22 50 4
+add tomato 25 20 5
+add jp01213 43 30 15
+serve stack

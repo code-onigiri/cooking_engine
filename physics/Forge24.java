@@ -17,7 +17,7 @@ public class Forge24 {
  static final double[] cp={.00418,.002,.0017,.00145,.00145,.00145,.00145};
  static final Map<String,double[]> library=new TreeMap<>();
  static double clamp01(double x){return min(1,max(0,x));}
- static double rate(double x){return -expm1(-max(0,x));}
+ static double rate(double x){return x<=0?0:-expm1(-x);}
  static void require(boolean ok){if(!ok)throw new IllegalArgumentException("invalid operation");}
  static final class Cell {
     Matter411.Stock origin;
@@ -59,8 +59,9 @@ public class Forge24 {
         double matrix=clamp01((q[S]+q[P]+q[R]-acid)/(1.+mass()-q[W]-q[F]-q[U]-q[N]));
         return awAt(w)*(1-matrix*(1-sorb));
     }
+    private static final double[] SOLUBILITY={1.79,2.039,2.381,2.873,3.621,4.87};
     static double sol(double x){
-        double[] a={1.79,2.039,2.381,2.873,3.621,4.87};
+        double[] a=SOLUBILITY;
         double k=max(0,min(4.999999,x/20));int i=(int)k;
         return a[i]+(a[i+1]-a[i])*(k-i);
     }
@@ -150,23 +151,26 @@ public class Forge24 {
     }
     long[] q=new long[K];
     double t=20,gel,den,soft,brown,burn;
-    long mass(){long n=0;for(long x:q)n+=x;return n;}
+    long mass(){return q[W]+q[F]+q[P]+q[S]+q[U]+q[N]+q[R];}
     double cap(){double n=0;for(int i=0;i<K;i++)n+=cp[i]*q[i];return n;}
     void add(int i,long mg,double temp){
         if(mg<=0)return;
         t+=(temp-t)*(mg*cp[i]/(cap()+mg*cp[i]));q[i]+=mg;
     }
     void heat(double j){double c=cap();if(c>0)t+=j/c;}
-    void react(double dt){
+    void react(double dt){react(dt,0);}
+    void react(double dt,double cut){
         double hydration=clamp01(q[W]/(1.+1.4*q[S]));
         double step=q[S]==0?0:(1-gel)*rate(.14*dt*clamp01((t-55)/28)*hydration);
-        gel+=step;heat(-step*q[S]*.009);
+        gel+=step;
+        if(step!=0)heat(-step*q[S]*.009);
         double salt=q[N]/(1.+q[W]);
         if(q[P]>0)den+=(1-den)*setStep(t,salt,dt);
-        soft+=(1-soft)*rate(.003*dt*clamp01((t-70)/25)*hydration);
-        double dry=clamp01(1-q[W]/(.65*mass()+1));
+        soft+=(1-soft)*rate(.003*dt*clamp01((t-70)/25)*hydration*(1+2*clamp01(cut)));
+        long mg=mass();
+        double dry=clamp01(1-q[W]/(.65*mg+1));
         if(origin!=null)rx.step(t,dt,gel,1-dry,q[P]>0,q[S]>0,q[U]>0);
-        brown+=dt*dry*clamp01((t-108)/55)*clamp01((q[P]+q[S]+q[U]*3.)/(1+mass()*.15));
+        brown+=dt*dry*clamp01((t-108)/55)*clamp01((q[P]+q[S]+q[U]*3.)/(1+mg*.15));
         burn+=dt*dry*max(0,t-175)/65;
     }
  }
@@ -182,36 +186,60 @@ public class Forge24 {
     }
     a.subset(b,k,(double)m/a.q[k]);b.add(k,m,a.t);a.q[k]-=m;return m;
  }
- static void portion(Cell a,Cell b,double f){
+ static void portion(Cell a,Cell b,double f){portion(a,b,f,-1);}
+ static void portion(Cell a,Cell b,double f,long offset){
     double ratio=f*a.mass()/(1e-15+b.mass()+f*a.mass());
     b.soft+=(a.soft-b.soft)*ratio;b.brown+=(a.brown-b.brown)*ratio;b.burn+=(a.burn-b.burn)*ratio;
-    for(int i=0;i<K;i++)move(a,b,i,round(a.q[i]*f));
+    if(offset<0){
+        for(int i=0;i<K;i++)move(a,b,i,round(a.q[i]*f));
+        return;
+    }
+    // A weighed serving rounds once over the entire shell + core, not once per nutrient.
+    long previous=round(offset*f);
+    for(int i=0;i<K;i++){
+        offset+=a.q[i];
+        long total=round(offset*f);
+        move(a,b,i,total-previous);
+        previous=total;
+    }
  }
  static void exchange(Cell a,Cell b,double conductance,double dt){
     double ca=a.cap(),cb=b.cap();if(min(ca,cb)<=0)return;
     double c=ca*cb/(ca+cb),q=(a.t-b.t)*c*rate(dt*conductance/c);
-    a.heat(-q);b.heat(q);
+    a.t+=-q/ca;b.t+=q/cb;
  }
  static final class Body {
     Thermal30 thermal;
     double saltQuota411;
+    // Game freshness follows the food, not the vessel. It never recovers on reheating.
+    double freshness=1;
+    void age(double seconds,double temperature){
+        long m=mass();
+        if(m==0)return;
+        double moist=clamp01((q(W)/(double)m-.12)/.60);
+        double rate=temperature<0?.008:temperature<8?.10:temperature<15?.35:temperature<50?1:.18;
+        double exposure=seconds*rate*(.06+.94*moist)*(1+.45*damage);
+        freshness*=exp(-exposure/43200.);
+    }
     Matter411.Stock notes411;
     final double[] notes=new double[7]; // last four are relative spice markers
     // A thin representative crust within the shell. Relative strength and fracture proxies.
     double crust,crustAw=1,crustWater=1,damage22,previousLoss;
     void texture(double dt,double env){
-        if(mm<=0||mass()==0)return;
+        if(mm<=0)return;
         Cell a=shell;
+        long outer=a.mass(),inner=core.mass();
+        if(outer+inner==0)return;
         double delta=max(0,evaporated-previousLoss);previousLoss=evaporated;
-        double eligible=clamp01((a.q[S]+a.q[P])/(1.+.3*a.mass()));
+        double eligible=clamp01((a.q[S]+a.q[P])/(1.+.3*outer));
         double hot=clamp01((max(patch,a.t)-103)/35);
-        double dried=clamp01(evaporated/(mass()*.14+1));
+        double dried=clamp01(evaporated/((outer+inner)*.14+1));
         crust+=(1-crust)*rate(dt*.065*hot*dried*eligible);
-        double dry=max(1,a.mass()-a.q[W]);
+        double dry=max(1,outer-a.q[W]);
         double eq=min(2,a.q[W]/dry);
         if(crust<.0001)crustWater=eq;
         else {
-            double wet=clamp01(core.q[W]/(.7*core.mass()+1));
+            double wet=clamp01(core.q[W]/(.7*inner+1));
             double inflow=(.00062+.00032*damage)*wet*(1-hot);
             double capillary=clamp01(coverWater/(dry+.01));
             crustWater+=(eq-crustWater)*rate((.004+.030*capillary)*dt*(1-hot))+inflow*dt;
@@ -253,6 +281,7 @@ public class Forge24 {
     String lastFace;
     double otherPatch=20;
     String layerId;
+    String product="";
     long aspicWater,aspicProtein;
     double liquid414=-1;
     double locked409;
@@ -265,6 +294,9 @@ public class Forge24 {
     final double[] location=new double[3];
     double simmer40;
     double released,whipped,inversion,viscosity,coverWater,stuck,film,patch=20,toast,charred,mm,damage,air,emul,contact,clumps,coat,absorbed,evaporated,retro,aroma,work,tension,net,lock;
+    boolean prepared;
+    double prepDamage;
+    long prepWaterBath;
     double[] residual=new double[22];
     Bubble18 bubbles=new Bubble18();
     Emulsion16 liquid=new Emulsion16(0,0);
@@ -273,11 +305,15 @@ public class Forge24 {
     long q(int i){return shell.q[i]+core.q[i];}
     long count(int i,double n){double v=n+residual[i];long m=(long)v;residual[i]=v-m;return m;}
     double active(){return mm==0?1:clamp01(2.5/mm);}
-    void mixTo(Body b,double f){
+    void mixTo(Body b,double f){mixTo(b,f,false);}
+    void mixTo(Body b,double f,boolean weighed){
         double transferred=mass()*f,ratio=transferred/(transferred+b.mass()+1e-12);
+        b.freshness+=(freshness-b.freshness)*ratio;
         b.crust+=(crust-b.crust)*ratio;b.crustWater+=(crustWater-b.crustWater)*ratio;b.crustAw+=(crustAw-b.crustAw)*ratio;
         b.damage22+=(damage22-b.damage22)*ratio;b.previousLoss+=previousLoss*f;previousLoss*=1-f;
-        b.damage+=(damage-b.damage)*ratio;b.coat+=(coat-b.coat)*ratio;b.clumps+=(clumps-b.clumps)*ratio;
+        b.damage+=(damage-b.damage)*ratio;b.prepDamage+=(prepDamage-b.prepDamage)*ratio;b.prepared|=prepared;
+        long prepMoved=round(prepWaterBath*f);b.prepWaterBath+=prepMoved;prepWaterBath-=prepMoved;
+        b.coat+=(coat-b.coat)*ratio;b.clumps+=(clumps-b.clumps)*ratio;
         b.emul+=emul*f; emul*=1-f;
         for(int j=0;j<notes.length;j++){b.notes[j]+=notes[j]*f;notes[j]*=1-f;}
         b.aroma+=aroma*f;aroma*=1-f;
@@ -291,7 +327,9 @@ public class Forge24 {
         b.bubbles.medium+=bubbles.medium*f;bubbles.medium*=1-f;
         b.bubbles.large+=bubbles.large*f;bubbles.large*=1-f;
         b.bubbles.pores+=bubbles.pores*f;bubbles.pores*=1-f;
-        portion(shell,b.shell,f);portion(core,b.mm==0?b.shell:b.core,f);
+        long offset=weighed?shell.mass():-1;
+        portion(shell,b.shell,f,weighed?0:-1);
+        portion(core,b.mm==0?b.shell:b.core,f,offset);
     }
     void knead(double h,double input,double rest){
         Mechanics19 m=new Mechanics19(h);m.work=work;m.tension=tension;m.damage=damage;
@@ -343,39 +381,48 @@ public class Forge24 {
     }
     void evaporate(Engine e){
         Cell a=shell;
-        if(a.t<=100||a.q[W]==0)return;
+        if(a.t<=e.boiling()||a.q[W]==0)return;
         long m=e.flash(a);
+        if(e.device!=null && e.device.covered()){
+            // Condensate returns to the vessel; latent heat escapes via the lid.
+            long returned=round(.88*m);
+            a.heat(-2.26*returned);
+            m-=returned;
+        }
         removeVapor(e,m);
     }
     void step(Engine e,Body bath,double temp,double stir,double dt){
-        if(mass()==0)return;
+        long initialMg=mass();
+        if(initialMg==0)return;
         Cell a=shell,b=core;
         Water36 water36=thermal instanceof Material32 m36?m36.water:null;
         boolean in=!e.steam409&&below==null&&bath!=null&&bath!=this&&bath.mass()>0;
         Cell l=in?bath.shell:null;
-        double size=max(.1,mm),fac=active(),g=mass()*.001;
-        double phi=pores()/(pores()+g/1.14);
-        double heat=(mm==0?.10:.075*pow(fac,.72))*(.55+.65*stir);
+        double size=max(.1,mm),fac=active(),g=initialMg*.001;
+        double poreVolume=mm>0&&!(thermal instanceof PanLayers31)?pores():0;
+        double heat=e.panMode?0:(mm==0?.10:.075*pow(fac,.72))*(.55+.65*stir);
+        double cut=clamp01(prepDamage),leak=1+2*cut;
         double surroundings=temp;
         if(in){
-            double wet=clamp01(l.q[W]/(mass()*.5+1)),oil=clamp01(l.q[F]/(mass()*.6+1));
+            double wet=clamp01(l.q[W]/(initialMg*.5+1)),oil=clamp01(l.q[F]/(initialMg*.6+1));
             exchange(a,l,g*fac*(.07+.50*wet+.18*oil)*(1+stir),dt);
             surroundings+=(l.t-temp)*max(wet,oil);
             heat*=1-max(wet,oil);
             if(l.q[W]>0){
-                double r=rate(dt*(.005+.018*stir)*fac);
+                double r=rate(dt*(.005+.018*stir)*fac*leak);
                 diffuse(l,a,N,0,r);diffuse(l,a,U,1,r*.72);
                 double cap=max(0,2.1*q(S)+.35*q(P)-q(W));
                 if(water36==null)move(l,a,W,count(2,cap*rate(dt*.006*fac*clamp01((l.t-45)/40))));
-                move(a,l,S,count(3,a.q[S]*rate(dt*.00032*a.gel*fac*(1+stir))));
-                move(a,l,P,count(4,a.q[P]*rate(dt*.00022*(1-a.den)*fac)));
+                move(a,l,S,count(3,a.q[S]*rate(dt*.00032*a.gel*fac*(1+stir)*leak)));
+                move(a,l,P,count(4,a.q[P]*rate(dt*.00022*(1-a.den)*fac*leak)));
                 double flow=rate(dt*.009*fac*(1+stir));
-                double x=(aroma*bath.mass()-bath.aroma*mass())/(mass()+bath.mass())*flow;
+                long solidMg=mass(),bathMg=bath.mass();
+                double x=(aroma*bathMg-bath.aroma*solidMg)/(solidMg+bathMg)*flow;
                 aroma-=x;bath.aroma+=x;
                 a.diffuseTaste(l,r);if(!(thermal instanceof Material32))b.diffuseTaste(a,r*.35);
                 for(int j=0;j<notes.length;j++){
-                    double d=(notes[j]*bath.mass()-bath.notes[j]*mass())/(mass()+bath.mass())*flow;
-                    if(water36!=null&&water36.flow!=null)d=Flow37.exchange(this,bath,j,flow);
+                    double d=water36!=null&&water36.flow!=null?Flow37.exchange(this,bath,j,flow)
+                            :(notes[j]*bathMg-bath.notes[j]*solidMg)/(solidMg+bathMg)*flow;
                     if(j>=3)Matter411.exchange(notes411,bath.notes411,7+j,d,notes[j],bath.notes[j]);
                     notes[j]-=d;bath.notes[j]+=d;
                 }
@@ -411,7 +458,10 @@ public class Forge24 {
                 else water36.prepare(dt,e.load36);
             }
             if(thermal instanceof PanLayers31 grid)grid.conduct(this,dt);
-            else exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
+            else{
+                double phi=poreVolume/(poreVolume+g/1.14);
+                exchange(a,b,g*4.6/(size*size)*(1-.46*phi)*(1+.7*stir),dt);
+            }
             if(!(thermal instanceof Material32)){
                 double saltD=9.2e-10*exp(.018*(min(100,a.t)-20))*(1+damage+1.4*a.soft);
                 double r=rate(dt*saltD*1e6*12/(size*size));
@@ -420,8 +470,8 @@ public class Forge24 {
                 double water=(target*q(W)-a.q[W])*rate(dt*(.006*fac+.004*stir));
                 long mw=count(9,water);
                 if(mw>0)move(b,a,W,mw);else move(a,b,W,-mw);
-                if(b.t>100&&b.q[W]>0){
-                    double excess=(b.t-100)*b.cap();b.heat(-excess);a.heat(excess);
+                if(b.t>e.boiling()&&b.q[W]>0){
+                    double excess=(b.t-e.boiling())*b.cap();b.heat(-excess);a.heat(excess);
                 }
             }
             // Cumulative loss of holding capacity, bounded by structure, not a constant leak.
@@ -430,12 +480,16 @@ public class Forge24 {
             double shrink=muscle*denature*clamp01((b.t-46)/34);
             if(thermal instanceof Material32 m&&m.axis!=0)
                 shrink*=retentionFactor(100.*q(N)/mass());
-            double free=max(0,.37*shrink*(q(W)+released+evaporated)-released-evaporated);
-            long loss=water36!=null?0:count(10,free*rate(dt*.023*(.5+fac)));
+            // Cut tissue releases a bounded fraction of its moisture as it softens.
+            double capacityLoss=.37*shrink+.15*cut*a.soft*(1-muscle);
+            double free=max(0,capacityLoss*(q(W)+released+evaporated)-released-evaporated);
+            long loss=water36!=null?0:count(10,free*rate(dt*.023*(.5+fac)*leak));
             if(loss>0){
                 Cell dest=bath!=null?bath.shell:e.juice();
                 long outer=move(a,dest,W,min(a.q[W]/2,loss));
-                released+=outer+(thermal instanceof Material32?0:move(b,dest,W,loss-outer));
+                long inner=thermal instanceof Material32?0:move(b,dest,W,loss-outer);
+                released+=outer+inner;
+                if(bath!=null&&dest==bath.shell)prepWaterBath+=outer+inner;
             }
             double suction=max(0,.19*evaporated-absorbed);
             film=min(film,a.q[F]);
@@ -463,8 +517,8 @@ public class Forge24 {
             }
         }else phases(dt,stir);
         evaporate(e);
-        a.freeze(stir,dt);a.chemistry(dt,stir);a.react(dt);
-        if(!(thermal instanceof Material32)){b.freeze(0,dt);b.chemistry(dt,0);b.react(dt);}
+        a.freeze(stir,dt);a.chemistry(dt,stir);a.react(dt,cut);
+        if(!(thermal instanceof Material32)){b.freeze(0,dt);b.chemistry(dt,0);b.react(dt,cut);}
         texture(dt,temp);
         if(e.meal40&&in&&l.q[W]>0&&l.t>=85&&l.t<=105&&a.t>=60)simmer40+=dt;
         if(a.t>=60)hotSeconds+=dt;
@@ -491,6 +545,17 @@ public class Forge24 {
     }
  }
  static final class Engine {
+    Station435 station;
+    Process435 process;
+    Device435 device;
+    Transport436 transport;
+    Craft43 craft;
+    Mill50 mill;
+    Structure50 structure;
+    Pieces52 pieces;
+    Boil51 boil;
+    Extract43 extract;
+    double boiling(){return device==null?100:device.boiling;}
     Matter411 tracker;
     boolean calibrated411,tissue413;
     long drySalt411;
@@ -536,7 +601,7 @@ public class Forge24 {
     Map<String,Body> all=new LinkedHashMap<>();
     long[] input=new long[K];long vapor;
     double clock;
-    Cell juice(){return all.computeIfAbsent("_juice",k->new Body(0)).shell;}
+    Cell juice(){return station==null?all.computeIfAbsent("_juice",k->new Body(0)).shell:body("main").shell;}
     Body body(String id){return Objects.requireNonNull(all.get(id),id);}
     Body create(String id,double mm){
         require(mm>=0&&mm<=200&&all.size()<128&&!all.containsKey(id)&&id.matches("[a-zA-Z0-9_]+"));
@@ -562,6 +627,44 @@ public class Forge24 {
         try{add(p[1],"aspic",mg/1000.,num(p,3),num(p,4));}
         finally{carry414=null;source414=null;}
         body(p[1]).liquid414=liquid;
+    }
+    void prep434(String[] p){
+        require(p.length==6);
+        Body b=body(p[1]);
+        long water=Long.parseLong(p[2]),salt=Long.parseLong(p[3]);
+        double penetration=num(p,4),damage=num(p,5);
+        require(water>=0&&water<=100000000&&salt>=0&&salt<=100000000);
+        require(penetration>=0&&penetration<=1&&damage>=0&&damage<=1);
+        require(b.mm>0&&b.mass()>0&&b.thermal==null&&b.family<0);
+        b.prepared=true;
+        b.prepDamage=1-(1-b.prepDamage)*(1-damage);
+        b.damage=1-(1-b.damage)*(1-damage);
+        if(water>0){
+            mask|=1;
+            long shell=round(.3*water);
+            addPrep(b,W,shell,water-shell);
+        }
+        if(salt>0){
+            mask|=2;
+            long core=round(salt*.7*penetration);
+            addPrep(b,N,salt-core,core);
+        }
+    }
+    void addPrep(Body b,int k,long shell,long core){
+        addPrep(b.shell,k,shell);addPrep(b.core,k,core);
+    }
+    void addPrep(Cell c,int k,long mg){
+        if(mg<=0)return;
+        double temp=c.t;
+        freshJ+=mg*cp[k]*temp;
+        c.add(k,mg,temp);
+        input[k]+=mg;
+        if(tracker!=null){
+            String src=tracker.serial+"@"+(k==W?"water":"salt");
+            if(c.origin==null)c.origin=new Matter411.Stock();
+            c.origin.add(src,k,mg);
+            tracker.input.add(src,k,mg);
+        }
     }
     void addPart(String id,String key,double grams,double mm,double t,int index,int parts){
         require((grams>=.01||carry414!=null)&&grams<=100000&&t>=0&&t<=300);
@@ -778,6 +881,7 @@ public class Forge24 {
         clock+=sec;
     }
     void audit(){
+        if(station!=null){station.audit();return;}
         for(Body b:all.values()){b.shell.validate();b.core.validate();}
         for(int k=0;k<K;k++){
             long m=k==W?vapor:0;
@@ -1191,7 +1295,7 @@ static class Rings404 {
     long flash(Cell a){
         // Effective desorption resistance, not a measured boiling point.
         double delay=retain?10*a.bound()/a.q[W]:0;
-        return min(a.q[W],(long)(max(0,a.t-100-delay)*a.cap()/2.26));
+        return min(a.q[W],(long)(max(0,a.t-boiling()-delay)*a.cap()/2.26));
     }
     double drying(Cell a){
         if(a.q[W]<=0)return 0;
@@ -1520,7 +1624,81 @@ static class Rings404 {
             case "dress"->dress(p[1],p[2],num(p,3));
             case "oven"->oven(p[1],num(p,2),num(p,3),dt);
             case "carry414"->import414(p);
-            case "add"->add(p[1],p[2],num(p,3),num(p,4),num(p,5));
+            case "add"->{
+                add(p[1],p[2],num(p,3),num(p,4),num(p,5));
+                if(process!=null){
+                    process.add(station.name,p[2],num(p,3));
+                    transport.add(body(p[1]),p[2],num(p,3),p[6],p[7]);
+                    craft.add(body(p[1]),p[2],p[6],p[7]);
+                    structure.add(body(p[1]),p[2],p[6],p[7]);
+                    extract.add(body(p[1]),p[2],num(p,3),p[6],p[7]);
+                }
+            }
+            case "use435"->{
+                if(station==null){
+                    station=new Station435(this);process=new Process435(this);device=new Device435(this);
+                    transport=new Transport436(this);
+                    craft=new Craft43(this);
+                    mill=new Mill50(this);
+                    structure=new Structure50(this);
+                    pieces=new Pieces52(this);
+                    boil=new Boil51(this);
+                    extract=new Extract43(this);
+                }
+                station.use(p[1],p.length==3?p[2]:"");device.select();
+            }
+            case "move435"->{process.move(p[1],p[2]);station.move(p[1],p[2]);}
+            case "wash435"->station.wash(p[1]);
+            case "drain435"->{process.drain(p[1],num(p,2));extract.drain(p[1],num(p,2));station.drain(p[1],num(p,2));}
+            case "fiber43"->craft.fiber(p[1],p[2]);
+            case "rub43"->{craft.rub(p[1],num(p,2),num(p,3));device.advance(num(p,3),dt,null);}
+            case "coat43"->craft.coat(p[1],p[2],num(p,3),p[4]);
+            case "process50"->{
+                mill.process(p[1],p[2],num(p,3),dt);
+                body(p[2]).product=switch(p[1]){
+                    case "grind"->"mince";case "churn"->"butter";case "curdle"->"cheese";
+                    case "press","strain"->"pomace";case "dry"->"dried";default->p[1];};
+                switch(p[1]){
+                    case "press"->body("main").product="juice";
+                    case "strain"->body("main").product="puree";
+                    case "churn"->body("main").product="skim";
+                    case "curdle"->body("main").product="whey";
+                }
+                structure.product(body(p[2]),body(p[2]).product);
+            }
+            case "assemble50"->structure.assemble(p[1],num(p,2));
+            case "coatfrom50"->craft.coatFrom(p[1],p[2],p[3]);
+            case "gear43"->device.gear.configure(p[1],num(p,2));
+            case "lid43"->device.gear.lid=p[1].equals("on");
+            case "preheat43"->device.advance(num(p,1),dt,num(p,2));
+            case "store43"->device.store(p[1],num(p,2),dt);
+            case "flip435"->device.flip();
+            case "burn436"->device.set(p[1],num(p,2),num(p,3));
+            case "off436"->device.burners.remove(station.name);
+            case "wait436"->device.advance(num(p,1),dt,null);
+            case "cook435"->{
+                device.set(p[1],num(p,3),num(p,4));
+                device.advance(num(p,2),dt,null);
+                device.burners.remove(station.name);
+            }
+            case "knead435"->{
+                body("main").knead(num(p,3),num(p,1),num(p,2));
+                process.knead(num(p,1),num(p,2));device.advance(num(p,2),dt,20.);
+            }
+            case "mature435"->{
+                device.advance(num(p,2),dt,num(p,3));
+                process.mature(p[1],num(p,2),num(p,3));
+            }
+            case "shape435"->{
+                process.shape(p[1]);
+                Body b=body("main");
+                b.mm=switch(p[1]){case "noodle"->3;case "pizza"->6;default->26;};
+                portion(b.shell,b.core,.7);
+                all.put(p[2],b);all.put("main",new Body(0));
+                b.product=p[1];
+                structure.product(b,p[1]);
+            }
+            case "prep434"->prep434(p);
             case "move"->{
                 Body a=body(p[1]),b=all.containsKey(p[2])?body(p[2]):create(p[2],a.mm);
                 double f=num(p,3);require(a!=b&&f>0&&f<=1);a.mixTo(b,f);
@@ -1596,19 +1774,21 @@ static class Rings404 {
     return maltCurve[n]+(x-n)*(maltCurve[n+1]-maltCurve[n]);
  }
  static void load24()throws Exception{
-    maltCurve=Files.readAllLines(Path.of("rice24.csv")).stream().skip(1).mapToDouble(l->Double.parseDouble(l.split(",")[2])).toArray();
+    maltCurve=data("rice24.csv").stream().skip(1).mapToDouble(l->Double.parseDouble(l.split(",")[2])).toArray();
     // Pool the last two observations under a non-decreasing production constraint.
     maltCurve[3]=maltCurve[4]=(maltCurve[3]+maltCurve[4])/2;
-    for(String l:Files.readAllLines(Path.of("tastants24.csv")).stream().skip(1).toList()){
+    for(String l:data("tastants24.csv").stream().skip(1).toList()){
         String[] p=l.split(",");double[] v=new double[8];
         for(int i=0;i<8;i++)if(!p[i+1].isEmpty())v[i]=Double.parseDouble(p[i+1])/100000;
         tasteDB.put(p[0],v);
+        // Only the three umami markers are shared. Keep MEXT sugars and acids.
+        if(p.length>10)require(tasteDB.putIfAbsent(p[10],v.clone())==null);
     }
-    for(String l:Files.readAllLines(Path.of("liking24.csv")).stream().skip(1).toList()){
+    for(String l:data("liking24.csv").stream().skip(1).toList()){
         String[] p=l.split(",");
         panels.computeIfAbsent(p[0],k->new TreeMap<>()).put(Double.valueOf(p[1]),Double.valueOf(p[2]));
     }
-    coeff=Files.readAllLines(Path.of("coeff24.txt")).stream().mapToDouble(Double::parseDouble).toArray();
+    coeff=data("coeff24.txt").stream().mapToDouble(Double::parseDouble).toArray();
  }
  // Parallel fracture of the crust-bearing outer fraction and the rest of each solid.
  // gain is a sensitivity setting, not a measured material constant.
@@ -1656,6 +1836,14 @@ static class Rings404 {
     double[] summary=new double[11];
     double pieces=0;
     if(whole)System.out.println("#step,"+e.vapor);
+    if(whole&&e.station!=null){
+        Station435 s=e.station;
+        System.out.println("#station435,"+s.name+","+s.device+","+s.active()+","+s.parked()+","+s.discarded()+","+Arrays.stream(e.input).sum()+","+e.device.temp+","+e.device.flips);
+        e.process.report();
+        e.transport.report();
+        e.device.report();
+        e.structure.report();
+    }
     if(whole&&e.area29>0){
         require(abs(e.balance())<.001);
         if(e.tracker!=null)e.tracker.write(e);
@@ -1688,12 +1876,16 @@ static class Rings404 {
                     b.coat,b.clumps,a.brown,a.den,b.core.den,b.hotSeconds,b.notes[3],b.notes[4],b.notes[5],b.notes[6],b.patch,b.toast,b.charred,b.frySeconds})
                 line.append(",").append(v);
             System.out.println(line);
+            if(e.craft!=null)e.craft.report(token,b);
+            if(e.structure!=null)e.structure.reportPart(b);
+            if(!b.product.isEmpty())System.out.println("#product50,"+b.product);
+            if(b.prepared)System.out.println("#prep434,"+b.shell.soft+","+b.core.soft+","+b.shell.q[N]+","+b.core.q[N]+","+b.prepWaterBath);
             if(e.auto406)System.out.println("#family406,"+b.family+","+b.condensate);
             if(e.spatial)System.out.println("#local405,"+b.location[0]+","+b.location[1]+","+b.location[2]+","+b.localT+","+b.contactIntegral+","+b.evaporated);
             if(e.area29>0)System.out.println("#umami37,"+(a.taste[0]+b.core.taste[0])+","+(a.taste[1]+b.core.taste[1])+","+(a.taste[2]+b.core.taste[2]));
             if(e.meal40)System.out.println("#matrix40,"+b.air+","+b.inversion+","+b.viscosity+","+b.liquid.drops+","+b.liquid.cream+","+b.net+","+b.crisp()+","+b.shell.crystal+","+b.simmer40);
             if(b.thermal!=null)b.thermal.output();
-            if(e.area29>0){
+            if(e.area29>0||e.station!=null){
                 StringBuilder quantities=new StringBuilder("#matter");
                 for(int i=0;i<K;i++)quantities.append(",").append(b.shell.q[i]).append(",").append(b.core.q[i]);
                 quantities.append(",").append(b.shell.gel).append(",").append(b.core.gel)
@@ -2025,6 +2217,35 @@ static class Rings404 {
         System.out.println(name+","+n+","+times[599]+","+times[1139]+","+times[1187]+","+times[1199]);
     }
  }
+ static List<String> data(String file)throws IOException{
+    if(Forge24.class.getPackageName().isEmpty())return Files.readAllLines(Path.of(file));
+    try(var stream=Forge24.class.getResourceAsStream("/cooking/"+file)){
+        if(stream==null)throw new FileNotFoundException(file);
+        return new BufferedReader(new InputStreamReader(stream,java.nio.charset.StandardCharsets.UTF_8)).lines().toList();
+    }
+ }
+ private static boolean initialized;
+ static synchronized void initialize()throws Exception{
+    if(initialized)return;
+    load24();
+    Mechanics19.table=data("wheat19.csv").stream().skip(1).map(s->Arrays.stream(s.split(",")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
+    for(String file:new String[]{"materials24.csv","mext27.csv"}){
+        List<String> lines=data(file);
+        boolean jp=file.equals("mext27.csv");
+        for(String line:lines.subList(1,lines.size())){
+            String[] p=line.split(",");
+            double[] v=new double[jp?15:13];
+            for(int i=0;i<v.length;i++)v[i]=Engine.num(p,i<9?i+1:i+2);
+            require(abs(Arrays.stream(v,0,7).sum()-100)<1e-5&&Arrays.stream(v).min().getAsDouble()>=0);
+            require(library.putIfAbsent(p[0],v)==null);
+            if(jp){
+                double[] taste=tasteDB.computeIfAbsent(p[0],key->new double[8]);
+                for(int j=3;j<8;j++)taste[j]=Engine.num(p,j+14);
+            }
+        }
+    }
+    initialized=true;
+ }
  public static void main(String[] args)throws Exception{
     if(args.length==2&&args[0].equals("--dispersion420")){Dispersion420.run(Long.parseLong(args[1]));return;}
     if(args.length==1&&args[0].equals("--phase419")){Phase419.test();return;}
@@ -2044,24 +2265,7 @@ static class Rings404 {
         }
         return;
     }
-    load24();
-    Mechanics19.table=Mechanics19.read("wheat19.csv");
-    for(String file:new String[]{"materials24.csv","mext27.csv"}){
-        List<String> lines=Files.readAllLines(Path.of(file));
-        boolean jp=file.equals("mext27.csv");
-        for(String line:lines.subList(1,lines.size())){
-            String[] p=line.split(",");
-            double[] v=new double[jp?15:13];
-            for(int i=0;i<v.length;i++)v[i]=Engine.num(p,i<9?i+1:i+2);
-            require(abs(Arrays.stream(v,0,7).sum()-100)<1e-5&&Arrays.stream(v).min().getAsDouble()>=0);
-            require(library.putIfAbsent(p[0],v)==null);
-            if(jp){
-                double[] taste=new double[8];
-                for(int j=3;j<8;j++)taste[j]=Engine.num(p,j+14);
-                tasteDB.put(p[0],taste);
-            }
-        }
-    }
+    initialize();
     if(args.length==1&&args[0].equals("reference411")){
         for(double t:new double[]{8,25,35}){
             double base=9.2e-10*exp(.018*(t-20));

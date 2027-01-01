@@ -1,0 +1,470 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ひと皿 ｜ Cooking Engine 5.362.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#203e35;background:#f5f3ec;font:14px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}header,.row,nav,.split,.item,.metric{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.split{justify-content:space-between}header{background:#163d36;color:#fff;padding:13px 3.2vw}h1,h2,h3,p{margin:0}h1{font:700 25px serif;letter-spacing:.13em}h2{font-size:16px}h3{font-size:14px}small,.muted{color:#62746c;font-size:12px}header small,header a{color:#d4e4d6;font-size:12px}header small{letter-spacing:.13em}a{color:inherit}button,select,input,textarea{border:1px solid #d4d9ce;color:inherit;background:#fff;border-radius:8px;padding:7px 10px;font:inherit;min-width:0;max-width:100%}button,select,summary{cursor:pointer}button{font-weight:600;font-size:13px}button:hover,.item:hover{background:#e5ede1}button:disabled{opacity:.4;cursor:default}button.active,[aria-pressed=true],.primary{color:white;background:#21624d;border-color:#21624d}header button{color:#fff;background:transparent;border-color:#6d8a81}header button:hover{color:#193b31}header .primary{background:#f8d795;color:#3f3520}main{max-width:1630px;margin:auto;padding:18px 3vw;display:grid;grid-template-columns:minmax(225px,20fr) minmax(430px,53fr) minmax(268px,24fr);gap:16px;align-items:start}section,aside,article,details{background:white;border:1px solid #dfe0d5;border-radius:15px;padding:16px;min-width:0}section,article,details{margin-bottom:12px}input[type=number]{width:74px}input[type=range]{accent-color:#26634c;padding:0;flex:1;width:80px}summary{font-weight:700}.tag{display:inline-block;background:#f2efe6;color:#6a664e;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600}.wide{width:100%}.gap{margin:12px 0}.grow{flex:1;min-width:0}#foods{overflow:auto;max-height:52vh;scrollbar-width:thin;margin-top:9px}.item{width:100%;text-align:left;padding:9px 5px;flex-wrap:nowrap;border:none;border-bottom:1px solid #eef0e9;border-radius:0;cursor:grab;font-size:13px;font-weight:550}.item span{overflow-wrap:anywhere}.item small{margin-left:auto;font:11px monospace}.item.active small{color:white}.chip{width:21px;height:21px;flex-shrink:0;box-shadow:inset -4px -5px #0002,inset 3px 3px #fff3;clip-path:polygon(15% 0,85% 0,85% 15%,100% 15%,100% 85%,85% 85%,85% 100%,15% 100%,15% 85%,0 85%,0 15%,15% 15%)}.board{padding:0;overflow:hidden}.stage{position:relative;background:radial-gradient(ellipse at 50% 56%,#d2c5a8 0,#eee8d8 44%,#faf8ef 75%);isolation:isolate}.stage:before{content:'';position:absolute;inset:0;background:radial-gradient(#978b681f .8px,transparent 1px) 0 0/16px 16px;z-index:-1}canvas{display:block;width:100%;height:clamp(320px,46vh,620px);touch-action:none;cursor:crosshair;filter:drop-shadow(0 14px 8px #3f301b2b)}.float{position:absolute;top:14px;left:14px;right:14px;pointer-events:none}.float button{pointer-events:auto}.float .tag{background:#fff9;border:1px solid #ddd9cd}.float button{padding:4px 10px}.pad{padding:14px 16px}.strip{border-top:1px solid #e6e5da}.tools button{padding:7px 11px}.tools{gap:6px}#notice{color:#166949;font-weight:600;min-height:23px;overflow-wrap:anywhere}#notice.error{color:#b33c21}.tools button[data-op=bite]{border-color:#cc7251}.tools button.active[data-op=bite]{background:#ab4825}#parts button,#timeList button{font-size:12px;font-weight:500;padding:6px 9px}#parts{max-height:128px;overflow:auto}#timeList{display:flex;gap:6px;overflow:auto;padding:3px 0 8px;white-space:nowrap}#timeList button{flex:none}#name{font:bold 24px/1.45 serif;overflow-wrap:anywhere}.metric{display:grid;grid-template-columns:5em 1fr 2em;gap:7px;font-size:12px;margin:5px 0}.metric b{text-align:right;font-size:12px}meter{width:100%;height:11px;border:0;background:none}meter::-webkit-meter-bar{background:#eeede6;border:0}meter::-webkit-meter-optimum-value{background:var(--bar,#588a67);border-radius:5px}.score{font-weight:750;font-size:24px;line-height:1.2}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:14px 0}.stats>div{background:#f6f6ee;border-radius:9px;padding:8px;text-align:center}.note{padding:10px 12px;border-radius:8px;background:#f9f2dd;font-size:12px;margin:10px 0;overflow-wrap:anywhere}#rank{font-size:12px}#rank p{margin:7px 0;color:#496457}#rank b{color:#1d493a}.group{margin-top:13px;border-top:1px solid #e6e5da;padding-top:11px}.group h3{margin-bottom:6px}.profile label{display:flex;gap:8px;align-items:center}.profile input{width:100px}.profile output{width:2em;text-align:right}textarea{resize:vertical;font:13px/1.6 monospace;width:100%;background:#fafaf7}#compare{font-size:12px}.legend{font-size:11px;letter-spacing:.13em;color:#7b7761}#bitePanel{background:#fff6e5;padding:11px;border-radius:10px;margin-top:10px}#bitePanel:empty,#sources:empty{display:none}footer{text-align:center;color:#667a6e;font-size:12px;padding:8px 18px 22px}details[open]>summary{margin-bottom:9px}nav select{max-width:52%}#sceneTitle{min-height:38px}.narrow{font-size:12px}.badge{border:1px solid #dce3d9;border-radius:6px;padding:4px 7px;color:#386747}#cook{max-height:170px;overflow:auto}#cook button{width:100%;margin:3px 0;text-align:left}#cook button.active{color:#fff}
+@media(max-width:1100px){main{grid-template-columns:215px minmax(0,1fr);padding:12px 2vw;gap:12px}#assessment{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}#assessment>div{min-width:0}#foods{max-height:390px}header small{display:none}}
+@media(max-width:720px){main{display:flex;flex-direction:column;gap:11px}main>*{width:100%}header{padding:12px}header nav{gap:4px}header button{padding:5px 7px}header a{display:none}#foods{display:flex;max-height:100px;overflow-x:auto}#foods button{min-width:110px;width:auto}#foods small{display:none}#pantry{padding:11px}#pantry .gap{margin:6px 0}#assessment{display:block}canvas{height:310px}.pad{padding:10px}button{padding:7px 8px}.tools{gap:4px}aside{padding:12px}#name{font-size:21px}.row{gap:6px}#query{flex:1;width:100px}#hint{font-size:11px}}
+[hidden]{display:none!important}
+@media(max-width:720px){#foods button{max-height:54px;min-width:120px}#foods .item span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#sceneTitle nav{flex:1}#sceneTitle select{max-width:96px}#sceneTitle{padding:8px}#sceneTitle button{font-size:12px;padding:6px}.item{line-height:1.4}}
+#timeList{position:relative}#pantry #sources:not(:empty){margin-top:12px}#prep select{flex:1}#prep{font-size:12px}#prep summary{font-size:14px}
+#work input{width:78px}#work label{font-size:13px}#work select{max-width:100%}#dining{border-top:1px solid #ddd8ce;margin-top:14px;padding-top:12px}#dining p{font-size:13px;line-height:1.6}#finishMeal{width:100%}#origin{overflow-wrap:anywhere}
+#movement,#progressView{width:min(94vw,760px);background:#f5f3ec;border:1px solid #c7c2b6;border-radius:16px;color:inherit}#movement::backdrop,#progressView::backdrop{background:#172b2699}#movement canvas,#progressView canvas{height:min(52vh,530px)}#movement input,#progressView input{min-width:90px;flex:1}#geometry{overflow-wrap:anywhere}
+#book{width:min(94vw,670px);color:inherit;background:#faf9f4;border:1px solid #c7c2b6;border-radius:16px}#book::backdrop{background:#172b2699}#book pre{white-space:pre-wrap;overflow-wrap:anywhere}#bookRows{height:auto}#book option{padding:5px}#route{max-height:32vh;overflow:auto}#bookDetail button{margin:3px 0}
+</style>
+<dialog id="book" aria-label="世界の料理帳"><form method="dialog" class="split"><h2>世界の料理帳</h2><button>閉じる</button></form>
+<input id="bookQuery" class="wide" type="search" placeholder="料理名・地域・材料で絞り込み" aria-label="料理帳を検索"><p id="bookCount" class="muted"></p>
+<select id="bookRows" size="6" class="wide" aria-label="料理一覧"></select><div id="bookDetail"></div></dialog>
+<header><div class="row"><h1>ひと皿</h1><small>COOKING ENGINE　/　5.362.0</small></div><nav><button id="openBook">料理帳</button><a href="/kitchen">台所 ↗</a><a href="http://127.0.0.1:8728/">鍋の中 ↗</a><button id="load">読込</button><input id="file" type="file" accept=".txt,.json" hidden><button id="save">保存</button><button id="share">工程を共有</button><button id="export" class="primary">Blockbench ↓</button></nav></header>
+<main><aside id="pantry"><div class="split"><h2>食材棚</h2><small id="count"></small></div><div class="row gap"><input type="search" id="query" class="wide" placeholder="食材名・IDで検索" aria-label="食材検索"><select id="action" aria-label="盛り方"><option value="layer">重ねる</option><option value="scoop">盛る</option><option value="pour">かける</option></select><label><input id="grams" type="number" min="0.01" max="100000" step="any" value="40"> g</label></div><div class="row"><button id="center" class="primary grow">中央に置く</button><button id="more">次へ</button></div><details id="supply"><summary>サバイバルの入手経路</summary><div id="route"></div></details><div id="foods"></div><div id="sources"></div><div id="transferOptions" hidden><label>鍋からの移し方 <select id="transferMode"><option value="take">通常</option><option value="pour">注ぐ</option><option value="slide">滑らせる</option></select></label><div class="row"><label>高さ <input id="releaseHeight" type="number" min="1" max="24" value="8" required></label><label>向き° <input id="direction" type="number" min="0" max="359" value="0" required></label></div></div><p class="muted gap">皿へドラッグ、または食材を選び皿をクリック。</p></aside>
+<div><section class="board"><div class="split pad" id="sceneTitle"><nav><select id="presets" aria-label="調理例"><option value="">調理例を選ぶ</option></select><button id="clear">空の皿</button><select id="ware" aria-label="器を選ぶ・移し替える"><option value="plate">平皿</option><option value="auto">自動（量と広がり）</option><option value="saucer">豆鉢</option><option value="round">丸鉢</option><option value="large">大鉢</option><option value="small">小鉢</option><option value="bowl">深鉢</option><option value="tray">トレー</option><option value="pot">鍋</option><option value="japanese">和皿</option><option value="ricebowl">茶碗</option><option value="donburi">丼</option><option value="western">洋皿</option><option value="soup">スープ皿</option><option value="glass">グラス</option><option value="jubako">重箱</option><option value="pan">フライパン</option><option value="stockpot">深い両手鍋</option></select><label>表示器具 <select id="equipment" aria-label="表示器具"><option value="plate">盛り付けた器</option><option value="pan">フライパン</option><option value="pot">両手鍋</option><option value="board">まな板</option><option value="knife">包丁</option><option value="sieve">ざる</option><option value="oven">オーブン</option><option value="sticks">菜箸</option><option value="ladle">お玉</option><option value="spatula">ヘラ</option><option value="tongs">トング</option><option value="whisk">泡立て器</option></select></label><button id="variant" title="同じ工程を別の形の種で作る">作り直す</button><button id="settle">重力</button></nav><div class="row"><button id="undo">↶ 戻す</button><button id="redo">↷ 進む</button></div></div>
+<div class="stage"><canvas id="plate" aria-label="立体の皿。ドラッグで回転、ホイールで拡大。下の食材ボタンでも操作できます。"></canvas><div class="split float"><span id="mass" class="tag">読み込み中</span><div class="row"><button id="minus" aria-label="縮小">−</button><button id="plus" aria-label="拡大">＋</button><button id="reset">視点リセット</button></div></div></div>
+<div class="row pad strip"><small>断面</small><select id="axis" aria-label="断面方向"><option value="z">奥行</option><option value="x">左右</option><option value="y">高さ</option></select><input type="range" min="1" max="32" value="32" id="cut" aria-label="断面位置"><output id="position">32</output><button id="centerCut">中心で断面を見る</button><small id="pointer">回転：ドラッグ</small></div>
+<div class="pad strip"><div id="tools" class="row tools"></div><div id="held" hidden><button id="swallow" class="primary">この一口を食べる</button> <button id="putBack">皿に戻す</button></div><div id="options" class="row gap narrow"><label id="radiusBox">半径 <input type="number" id="radius" min="1" max="32" value="3"></label><label id="knifeBox"><select id="knife"><option value="cut">切り分け</option><option value="presscut">押し切る</option><option value="chop">刻む</option><option value="shave">薄切り</option><option value="carve">放射状</option></select> <select id="cutAxis" aria-label="切り分け方向"><option value="x">左右に分ける</option><option value="z">前後に分ける</option></select> <input id="pieces" type="number" min="2" max="64" value="2"> 個 <select id="blade" aria-label="刃"><option value="chef">牛刀</option><option value="bread">パン切り</option><option value="cleaver">中華包丁</option></select> 力 <input type="number" id="force" min="1" max="100" value="50"></label><span id="heatBox"><label><input id="sec" type="number" min="1" max="600" value="90"> 秒</label> <label><input type="number" id="temp" min="40" max="300" value="165"> ℃</label></span><span id="sizeBox"><input type="number" id="w" aria-label="幅" value="12"> × <input type="number" id="d" aria-label="奥行き" value="10"> × <input type="number" id="h" aria-label="高さ" value="2"></span></div><p id="hint" class="muted"></p><p id="notice" role="status"></p><div class="split"><h3>皿の上</h3><div class="row"><button id="all">全選択</button><button id="none">解除</button><button id="apply" class="primary">選択に適用</button></div></div><div id="parts" class="row gap"></div></div></section>
+<details id="work" open><summary>調理台・器具・生地・ソース</summary>
+<div id="gripped" hidden><span id="tongsName"></span> <button id="releaseGrip">トングを離す</button> <button id="reverseGrip">裏返す</button></div>
+<button id="lower" hidden>その場に下ろす</button>
+<div class="row gap"><select id="method" aria-label="調理方法"></select><div class="row" id="params"></div><button id="process" class="primary">選択に適用</button></div>
+<p class="muted" id="order"></p></details>
+<button id="eatRest" hidden>残りを全部食べる</button>
+<div id="sink" class="row" aria-live="polite"></div>
+<details id="prep"><summary>成形・下処理・温度管理</summary>
+<div class="row gap"><select id="technique" aria-label="追加の技法"><option value="crescent @">三日月に巻く（生地・油脂）</option><option value="slot @">切り込みに挟む（パン・具・ソース）</option><option value="pleat @ fan">薄焼きを扇形に折る</option><option value="pleat @ pocket">薄焼きで半月に包む</option><option value="mould @ boat 23 11">舟形に詰める</option><option value="mould @ cup 13 13">カップに詰める</option><option value="mould @ sealed 14 13">縁を閉じる</option><option value="mould @ tart 19 19">丸型に詰める</option><option value="sculpt @ ball 8">球状</option><option value="sculpt @ tube 8">筒状</option><option value="sculpt @ rough 8">不定形</option><option value="crimp @ open">具を見せる</option><option value="crimp @ pleat">ひだを寄せる</option><option value="crimp @ twist">ひねって閉じる</option><option value="grip @ triangle">三角に握る</option><option value="grip @ oval">楕円に握る</option><option value="grip @ barrel">俵に握る</option><option value="ball @">丸める</option><option value="skewer @">串に刺す</option><option value="press @ 45">押し固める</option><option value="hollow @">くり抜く</option><option value="stuff @">詰める</option><option value="pinch @">口をつまむ</option><option value="close @">閉じる</option><option value="spread @">塗り広げる</option><option value="dust @">粉をまぶす</option><option value="grain @ along">繊維に沿う</option><option value="grain @ across">繊維を断つ</option><option value="noodle @ cut 6">麺に切る</option><option value="whisk @ foam 45">泡立てる</option><option value="whisk @ emulsify 45">乳化する</option><option value="soak @ 60">染み込ませる</option><option value="pan @ toss">振って返す</option></select><button id="tech">選択した食材に実行</button></div>
+<p class="muted">皿の上の番号を使います。粉やソースは先に選び、次に塗る対象を選択します。</p>
+<div class="row gap"><select id="storage" aria-label="温度管理"><option value="chill">冷蔵 4℃</option><option value="freeze">冷凍 −18℃</option><option value="thaw">解凍 10℃</option><option value="warm">保温 60℃</option><option value="room">常温 20℃</option></select><label><input id="seconds" type="number" min="1" max="604800" value="900"> 秒</label><button id="store">皿全体に適用</button></div><div id="temps"></div></details>
+<article><div class="split"><h2>工程</h2><div class="row"><button id="movie" class="primary">連続再生</button><button id="single">この動作を見る</button><button id="showStages" hidden>途中を見る</button></div><small id="step"></small></div><small id="geometry"></small><div id="timeList" class="gap"></div><form id="cmd" class="row"><input id="line" class="grow" placeholder="例：grip p0 triangle" aria-label="工程を追加"><button>追加</button></form></article>
+<details id="editor"><summary>鍋から調理・工程を編集</summary><p class="muted">plate より前は鍋の操作、後は皿の操作です。鍋に残した食材は食材棚の下から取り分けられます。</p><textarea id="script" rows="9" aria-label="工程テキスト"></textarea><div class="row"><button id="run" class="primary">工程を読み込む</button><button id="pot">鍋の例を挿入</button><button id="revert">現在の皿に戻す</button></div><p role="status" id="editStatus"></p></details>
+<details open><summary>作り分け・食べ比べ</summary><div class="row"><input id="branchName" placeholder="例：焼き時間を短く" aria-label="分岐名" class="grow" maxlength="40"><button id="branch">この皿を残す</button></div><div id="compare"></div></details></div>
+<div id="assessment"><div><section><span class="legend">TASTING　/　いまの一皿</span><h2 id="name">準備中</h2><div id="rank"></div><div id="stats" class="stats"></div><div id="advice"></div><div id="bitePanel"></div></section><details class="profile"><summary>食べる人の好み</summary><div class="row"><select id="profile" aria-label="プロフィール"><option>自分</option><option>ゲスト</option><option>試食係</option></select><button id="neutral">指定なし</button></div><div class="gap" id="prefs"></div><small>好みの強さを0〜100で指定。変更すると現在の皿と直近の一口を再評価します。</small></details></div><section><div class="split"><h2>味の分布</h2><span id="temperature" class="tag"></span></div><div id="bars"></div><div id="nutrition" class="muted group"></div></section></div>
+</main><footer>Java 21　·　32 × 32　·　数値はゲーム用の推定です。実際の食の安全判定には使えません。</footer>
+<dialog id="progressView" aria-labelledby="stageLine">
+<form method="dialog" class="split"><strong id="stageLine"></strong><button>閉じる</button></form>
+<canvas id="stageCanvas" aria-label="調理途中の立体表示"></canvas>
+<div class="row"><button id="playStages">再生</button><input id="elapsed" type="range" min="0" aria-label="工程の進み具合"></div>
+<output id="stageStatus"></output></dialog>
+<dialog id="movement" aria-labelledby="motionTitle">
+<form method="dialog" class="split"><strong id="motionTitle">工程の再生</strong><button>閉じる</button></form>
+<canvas id="motionCanvas" aria-label="調理と盛り付けの連続再生"></canvas>
+<div class="row"><button id="motionPlay" class="primary">再生</button><input id="motionStep" type="range" min="0" value="0" aria-label="再生位置"><select id="motionSpeed" aria-label="再生速度"><option value=".5">0.5倍</option><option value="1" selected>等速</option><option value="2">2倍</option></select></div>
+<output id="motionStatus" aria-live="polite"></output></dialog>
+<script src="/viewport515.js"></script><script>
+'use strict';const $=id=>document.getElementById(id),canvas=$('plate');const labels={select:'選ぶ',put:'盛り付け',knife:'切る',mix:'混ぜる',flip:'返す',wrap:'包む',roll:'巻く',fold:'折る',pan:'焼く',bake:'オーブン',simmer:'煮る',fry:'揚げる',bloom:'香味油',size:'大きさ',move:'移動',bite:'一口食べる',pluck:'箸でつまむ',spoon:'すくう',pierce:'フォークで刺す',gnaw:'かじる'};
+const short={rice:'ご飯',jp01039:'うどん',jp01044:'そうめん',jp01048:'中華麺',jp01128:'そば',jp01064:'スパゲッティ',stock409:'だし',loaf:'食パン',jp11176:'ロースハム',tomato:'トマト',cheese:'チーズ',jp06312:'レタス',egg:'卵',mince:'ひき肉',beef:'牛肉',chicken:'鶏肉',jp10134:'鮭',jp09004:'海苔',tofu:'豆腐',onion:'玉ねぎ',potato:'じゃがいも',jp06214:'にんじん',flour:'小麦粉',milk:'牛乳',butter:'バター',ketchup:'ケチャップ',oil:'油',soy:'しょうゆ',salt:'塩',sugar:'砂糖',citric:'クエン酸',jp17063:'黒こしょう',jp17061:'カレー粉',jp04023:'乾燥大豆',jp01080:'玄米',jp01012:'小麦粒',jp01116:'米麹',jp04052:'豆乳',water:'水',jp17051:'カレールウ'};
+const colors=['e6dfc8','e6ae62','ce7971','d95839','e6b839','80a854','efc864','a95947','994c38','dba38c','ec8861','23483e','efead9','e9ce91','b48a53','d97d37','d0c5a7','e3e9e6','fde686','b64529','e9bb4a','72412e','c4d4d2','ede2c5','edf18e','655444','c48924','8abccf'];
+const tasteKeys=['甘味','塩味','酸味','苦味','うま味','香辛料'];const colors2=['#d77d69','#729da7','#c6a74a','#907662','#528267','#cc703c'];
+let names={},recipes={},food='rice',source=null,op='select',scene,historySteps=[],at=0,base=['plate'],busy=false,page=0,selected=new Set(),profiles=JSON.parse(localStorage.getItem('profiles515')||'{}'),branches=JSON.parse(localStorage.getItem('branches515')||'[]');
+const view=new PlateView(canvas,hit),label=id=>short[id]||names[id]||id,txt=lines=>lines.join('\n'),current=()=>[...base,...historySteps.slice(0,at)],num=id=>Number($(id).value),round=Math.round;
+function node(tag,text,cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
+function button(text,fn,cls=''){const b=node('button',text,cls);b.onclick=fn;return b}
+function notice(text,error=false){$('notice').textContent=text;$('notice').className=error?'error':''}
+// Replay independently: previewing must not replace the editable scene or credit a bite.
+function stageSpec(line){
+ const words=line.trim().split(/\s+/),op=words[0];
+ if(op==='knife'&&words[2]==='pound')return;
+ const cutting=op==='knife'||op==='divide'||op==='section',stir=op==='stir';
+ const rise=op==='dough'&&words[2]==='rise';
+ const slot=op==='vessel'?5:op==='pan'&&words[2]==='sear'||op==='knife'||op==='whisk'||op==='phase'||op==='season'||rise?3:2;
+ if(!cutting&&!stir&&!rise&&!['bake','simmer','fry','steam','boil','reduce','melt','whisk','adhere','relax','cascade','hydrate','dry','breach','pool','residual','bond','blend','trickle','bath','phase','season','store','vessel','reheat'].includes(op)&&!(op==='pan'&&slot===3))return;
+ const end=Number(words[slot]??(stir?3:words[2]==='chop'?8:words[2]==='shave'?6:4));
+ if(!Number.isInteger(end)||end<1)return;
+ return {end,unit:cutting?'分割':stir?'回':op==='blend'?'%':'秒',line(n){
+   if(!n||cutting&&n===1)return '';
+   if(n===end)return line;
+   const partial=words.slice();partial[slot]=String(n);return partial.join(' ');
+ }};
+}
+const dialog=$('progressView'),slider=$('elapsed'),stageView=new PlateView($('stageCanvas'));
+let stageRequest,stage,playing=false;
+function stopStages(){playing=false;$('playStages').textContent='再生'}
+async function previewStage(n){
+ stageRequest?.abort();const req=stageRequest=new AbortController();
+ const cmd=stage.line(n);
+ $('stageStatus').textContent='計算中…';
+ try{
+   const body=txt([...base,...historySteps.slice(0,at-1),cmd]);
+   const res=await fetch('/scene',{method:'POST',body,signal:req.signal});
+   if(!res.ok)throw Error(await res.text());
+   const data=await res.json();if(req!==stageRequest)return;
+   stageView.set(data.model,data.tokens,cmd);
+   $('stageStatus').textContent=`${cmd?n:0} / ${stage.end} ${stage.unit}　${data.mass.toFixed(1)} g　${data.effect}`;
+ }catch(e){if(req===stageRequest&&!req.signal.aborted){stopStages();$('stageStatus').textContent=e.message}}
+}
+$('showStages').onclick=()=>{
+ stage=stageSpec(historySteps[at-1]);slider.max=stage.end;slider.value=0;
+ $('stageLine').textContent=historySteps[at-1];dialog.showModal();stageView.reset();previewStage(0);
+};
+slider.oninput=()=>{stopStages();previewStage(+slider.value)};
+$('playStages').onclick=async()=>{
+ if(playing)return stopStages();
+ playing=true;$('playStages').textContent='一時停止';
+ let n=+slider.value===stage.end?0:+slider.value;
+ while(playing&&dialog.open){
+   slider.value=n;const pending=previewStage(n),request=stageRequest;await pending;
+   if(request!==stageRequest||!playing)return;
+   if(n===stage.end)break;
+   n=Math.min(stage.end,n+Math.ceil(stage.end/10));
+   await new Promise(resolve=>setTimeout(resolve,280));
+   if(request!==stageRequest)return;
+ }
+ stopStages();
+};
+dialog.onclose=()=>{stopStages();stageRequest?.abort();stageRequest=null};
+const movement=$('movement'),motionView=new PlateView($('motionCanvas')),track=$('motionStep');
+let playback,frameIndex,frameScene;
+function pauseMovie(){
+ playback?.abort();playback=null;$('motionPlay').textContent='再生';
+}
+async function playMovie(start,run){
+ pauseMovie();
+ const controller=playback=new AbortController(),signal=controller.signal;
+ $('motionPlay').textContent=run?'一時停止':'再生';
+ async function frame(i){
+  if(i===at)return scene;
+  const response=await fetch('/scene',{method:'POST',body:txt([...base,...historySteps.slice(0,i)]),signal});
+  if(!response.ok)throw Error(await response.text());
+  return response.json()
+ }
+ try{
+  if(frameIndex!==start){
+   const first=await frame(start);if(signal.aborted)return;
+   frameScene=first;frameIndex=start;motionView.set(first.model,first.tokens)
+  }
+  track.value=start;
+  $('motionStatus').textContent=`${start} / ${at}　${historySteps[start-1]||'盛り付け前'}`;
+  while(run&&frameIndex<at){
+   const i=frameIndex+1,cmd=historySteps[i-1];
+   $('motionStatus').textContent=`${i} / ${at}　${cmd}`;
+   const next=await frame(i);if(signal.aborted)return;
+   if(!await motionView.transition(frameScene,next,cmd,1050/num('motionSpeed'),signal))return;
+   frameScene=next;frameIndex=i;track.value=i;
+  }
+  if(frameIndex===at)$('motionStatus').textContent=`${at} / ${at}　再生完了 · ${scene.mass.toFixed(1)} g`
+ }catch(e){if(!signal.aborted)$('motionStatus').textContent=e.message}
+ finally{if(playback===controller)pauseMovie()}
+}
+function openMovie(start){
+ if(!at||busy)return;
+ frameIndex=-1;frameScene=null;track.min=start;track.max=at;track.value=start;
+ movement.showModal();motionView.reset();playMovie(start,true)
+}
+$('movie').onclick=()=>openMovie(0);$('single').onclick=()=>openMovie(at-1);
+$('motionPlay').onclick=()=>playback?pauseMovie():playMovie(+track.value===at?+track.min:+track.value,true);
+track.oninput=()=>playMovie(+track.value,false);
+movement.onclose=()=>{pauseMovie();frameScene=null};
+function profile(){return profiles[$('profile').value]||{}}
+const prepNames={wash:'洗浄',peel:'皮むき',debone:'骨抜き',fillet:'三枚おろし',score:'筋切り',crack:'殻割り',depit:'種抜き',deseed:'種取り',aside:'別の器に取り分ける'};
+const metalNames={iron:'鉄',copper:'銅',steel:'鋼',clay:'土鍋'};
+const scraps={bone:'骨',skin:'皮',shell:'殻',seed:'種',bran:'ふすま',meal:'搾油かす',pulp:'搾りかす',whey:'乳清',buttermilk:'バターミルク',lees:'もろみかす',brine:'残った塩水',soaked:'浸水済み',rinse:'洗いかす'};
+const methods={
+ heap:['山盛りにする','選んだ食材を一緒に盛ります。量が足りないときは低い山になります。',['高さ',7,2,12],['左右の偏り',0,-100,100]],
+ 'section:x':['重ねて切る・左右','切りたい層をすべて選択。X座標の左右に切り分けます。',['切る位置',16,1,31],['間隔',4,1,8]],
+ 'section:z':['重ねて切る・前後','切りたい層をすべて選択。Z座標の前後に切り分けます。',['切る位置',16,1,31],['間隔',4,1,8]],
+ 'top:scatter':['具を散らす','具 → 土台の順に2つ選択。マイナスで左、プラスで右に寄ります。',['左右の偏り',0,-100,100]],
+ 'top:sprinkle':['細かく振りかける','粉・薬味など → 土台の順。露出した面だけに振ります。',['左右の偏り',0,-100,100]],
+ 'top:tear':['ちぎって載せる','チーズ・葉など → 土台の順。ちぎったかたまりを重ねます。',['左右の偏り',0,-100,100]],
+ 'work:place':['位置と向きを決めて置く','選択した具をまとめて回し、下の具に接するまで下ろします。',['X',16,0,31],['Z',16,0,31],['回転',{0:'そのまま',1:'90°',2:'180°',3:'270°'}]],
+ 'work:slide':['滑らせる','皿の縁や別の具に当たると止まります。',['X',22,0,31],['Z',16,0,31]],
+ 'work:tilt':['油・肉汁を片側に寄せる','傾ける液体を選択。固形の具は残ります。',['傾き°',30,1,75],['方向',{left:'左 −X',right:'右 ＋X',front:'手前 −Z',back:'奥 ＋Z'}]],
+ natural:['素材の形と断面','切る前の食材を1つ選択。魚・牛肉・豚肉・鶏の部位・葉・根・果実の形を作ります。',['形',{auto:'食材から判定',fish:'尾頭付きの魚',breast:'むね肉',thigh:'もも肉',wing:'手羽',steak:'牛肉・豚肉',leaf:'葉野菜',root:'にんじん',fruit:'果実'}]],
+ carve:['角度と厚さを指定して切る','輪切りと乱切りは0°でX方向に分割。千切りは長辺の方向、花形は花びらの向きです。切れ端も残るので、2〜64片に収まる厚さを選んでください。',['切り方',{round:'輪切り',roll:'乱切り',julienne:'千切り',flower:'花形の飾り切り'}],['角度（°）',0,-360,360],['厚さ（マス）',3,1,32]],
+ layout:['切った食材の配置','切り身を順に選択。立てかけるときは支えの具を選択から外します。「作り直す」で散らす位置が変わります。',['置き方',{flat:'その場で寝かせる',row:'列に並べる',scatter:'散らす',fan:'扇状',overlap:'斜め重ね',stagger:'雁行',lean:'立てかけ',cluster:'寄せ盛り'}]],
+ arrange:['盛り付けをなじませる','具とソースを選択。重なりを落ち着かせ、粘りに応じて液体を広げます。'],
+ anatomy:['内部構造を分ける','切る前の肉・魚・野菜・果物を1つ選択。断面表示で中を確認できます。'],
+ 'season:bloom':['油に香りを移す','油脂 → 香辛料',['秒',120,1,7200]],
+ 'season:steep':['水分に香りを移す','水やだし → ハーブ・香辛料',['秒',300,1,7200]],
+ 'season:rub':['塩もみ・すり込み','食材 → 塩など',['秒',300,1,7200]],
+ 'season:marinate':['漬け込み','食材 → 液体のたれ',['秒',1800,1,7200]],
+ 'season:blend':['合わせ調味料','ベース → 2種類以上の調味料',['秒',60,1,7200]],
+ 'process:mill':['製粉','小麦・精米など',['秒',30,15,60]],
+ 'process:polish':['精米','玄米',['秒',30,15,60]],
+ 'process:oil':['搾油','大豆・ごまなど',['秒',60,30,120]],
+ 'process:juice':['搾汁','りんご・柑橘・トマトなど',['秒',60,30,120]],
+ 'process:salt':['製塩','水 → 塩',['秒',180,90,360]],
+ 'process:cream':['クリーム分離','牛乳',['秒',60,30,120]],
+ 'process:butter':['バター作り','クリーム',['秒',120,60,240]],
+ 'process:cheese':['チーズ作り','牛乳',['秒',120,60,240]],
+ 'process:soak':['大豆の浸水','乾燥大豆 → 水',['秒',180,90,360]],
+ 'process:boil':['煮豆','乾燥大豆 → 水、または浸水した大豆',['秒',180,90,360]],
+ 'process:natto':['納豆作り','煮大豆',['秒',240,120,480]],
+ 'process:grind':['豆乳とおから','浸水した大豆 → 水',['秒',60,30,120]],
+ 'process:yuba':['湯葉作り','豆乳',['秒',120,60,240]],
+ 'process:tofu':['豆腐作り','豆乳',['秒',120,60,240]],
+ 'process:aburaage':['油揚げ','豆腐 → 油',['秒',90,45,180]],
+ 'process:atsuage':['厚揚げ','豆腐 → 油',['秒',90,45,180]],
+ 'process:koji':['米麹作り','米',['秒',240,120,480]],
+ 'process:miso':['味噌仕込み','煮大豆 → 米麹 → 塩',['秒',300,150,600]],
+ 'process:shoyu':['醤油仕込み','煮大豆 → 小麦 → 米麹 → 塩',['秒',300,150,600]],
+ lot:['食材の個体差','食材を1つ選択。番号を変えると同じ重さでも形と風味が変わります。',['個体番号',42,0,2147483647]],
+ prep:['下処理・取り分け','食材を1つ選択。骨・皮・殻は別の食材になります。',['操作',prepNames]],
+ vessel:['鍋で焼く・余熱','食材を1つ選択。20℃で火を止め、同じ材質・厚さの鍋には余熱が残ります。',['材質',metalNames],['厚さ mm',5,1,20],['蓋',{open:'なし',lid:'あり'}],['秒',90,1,600],['℃',220,20,250]],
+ 'dough:work':['生地をこねる','加水した生地・パン・麺を1つ選択。',['強さ',65,1,100]],
+ 'dough:fold':['生地を折り込む','薄く伸ばした生地を選択。',['回',2,1,4]],
+ 'dough:rise':['生地を発酵','生地を30℃で膨らませます。',['秒',1800,1,3600]],
+ 'dough:stretch':['生地・麺を引っ張る','弾力の限界を超えるとちぎれます。',['伸び %',40,1,100]],
+ 'phase:emulsify':['油と水を乳化','水分と油を選択。',['秒',90,1,3600]],
+ 'phase:separate':['油水分離','水分と油を選択して静置。',['秒',600,1,7200]],
+ 'phase:settle':['粉を沈殿','水分と粉を選択。',['秒',120,1,7200]],
+ 'phase:thicken':['とろみをつける','水分と小麦粉などを選択して加熱。',['秒',240,1,600]],
+ 'phase:reduce':['水分を煮詰める','液体と混ざった材料を選択。',['秒',90,1,600]],
+ reheat:['温め直す','食材を1つ選択。傷みは元に戻りません。',['秒',180,1,600],['℃',120,60,180]],
+ bath:['汁になじませる','深い器で、汁を先に、次に具と油をすべて選択。',['秒',10,1,600]],
+ stackpress:['重ねて押す','下から上の順に選択。具の厚さや硬さでずれ方が変わります。',['力',85,1,100],['向き°',0,0,359]],
+ unwrap:['包みを開く','外皮、具の順に選択。'],
+ rewrap:['包み直す','開いた皮、具の順に選択。'],
+ drop:['高さを指定して落とす','食材を一つ選択。X・Zは着地点。',['X',16,1,30],['Z',16,1,30],['高さ',8,1,24]],
+ lean:['斜めに押す','一番上の食材を選択。0°は X 正方向、90°は Z 正方向。',['力',70,1,100],['向き°',0,0,359]],
+ shred:['繊維をほぐす','肉か魚を一つ選択。繊維の向きと加熱状態で裂け方が変わります。',['力',65,1,100]],
+ trickle:['向きを決めて垂らす','液体か溶けたチーズを選択。0°は X 正方向、90°は Z 正方向。',['秒',18,1,600],['向き°',0,0,359]],
+ spatula:['ヘラですくう','持ち上げる食材を一つ選択。',['力',40,1,100],['高さ',6,1,12]],
+ sticks:['箸で挟む','力が弱いと滑り、強すぎると潰れます。',['力',35,1,100],['高さ',6,1,12]],
+ tongs:['トングで挟む','力が弱いと滑り、強すぎると潰れます。',['力',45,1,100],['高さ',6,1,12]],
+ breach:['膜を破る','半熟卵を一つ、または外皮と液体の具を順に選択。',['秒',15,1,600]],
+ pool:['液面を広げる','肉汁・ソース・流れ出た黄身などを一つ選択。',['秒',30,1,600]],
+ residual:['余熱で休ませる','フライパンかオーブンで焼いた肉を選択。',['秒',120,1,600]],
+ blend:['混ぜ合わせる','食材を二つ以上選択。弱く混ぜると縞状に、強く混ぜると細かく分散します。',['強さ',50,1,100]],
+ bond:['接触面をなじませる','チーズ・衣・ソースを先に、次に接している食材を選択。',['秒',60,1,600]],
+ relax:['自重・弾性でなじませる','食材を一つ選択。支えのない端はたわむか割れ、圧縮後は弾力に応じて戻ります。',['秒',60,1,600]],
+ impact:['衝撃を加える','固形の食材を一つ選択。脆さと強度によって割れ方が変わります。',['力',70,1,100]],
+ detach:['剥がす','上の食材、下の土台の順に選択。剥がしたものは隣に置きます。',['力',80,1,100]],
+ hydrate:['吸水させる','水やだし、触れている食材の順に選択。',['秒',120,1,3600]],
+ dry:['乾燥させる','水分を含む食材を一つ選択。',['秒',300,1,3600],['℃',130,40,250]],
+ squeeze:['重ねたまま押す','上の食材を一つ選択。接している層に力が伝わります。',['力',80,1,100]],
+ adhere:['密着・染み込み','衣・ソース・溶けたチーズのいずれかを先に、次に触れている食材を選択。',['秒',45,1,3600]],
+ loosen:['ほぐす','ご飯・ひき肉・野菜・麺を一つ選択。',['強さ',65,1,100]],
+ balanceX:['左右に傾ける','重ねた食材を選択。0°なら重心だけで判定。負は左、正は右。',['角度',25,-75,75]],
+ balanceZ:['前後に傾ける','重ねた食材を選択。負は奥、正は手前。',['角度',25,-75,75]],
+ cascade:['流しかける','注いだ液体を選択。左右の傾きと時間で、流れと残る量が変わります。',['秒',30,1,600],['角度',15,-75,75]],
+ flipTool:['フライ返しで返す','返す食材を選択。焼き面も反転します。'],
+ tossTool:['鍋を振る','食材を選択して、振る強さを調節。',['強さ',60,1,100]],
+ stir:['混ぜ合わせる','混ぜる食材を2つ以上選択。',['回数',3,1,12]],
+ grasp:['トングで掴む','食材を一つ選択。掴んだら皿の移動先をクリック。'],
+ contact:['接触させてなじませる','触れ合う食材を二つ以上選択。熱、水分、調味料が移ります。',['秒',60,1,1800]],
+ pizza:['ピザ生地を広げる','練った生地を選択。縁を厚く残します。',['直径',18,6,26]],
+ strand:['手で麺を延ばす','練った生地を選択。加水率32〜70%。',['本数',5,1,12]],
+ reduce:['煮詰める','水分のある汁を選択。温度が高いと底に焦げ付きます。',['秒',180,1,600],['℃',125,90,200]],
+ emulsify:['乳化する','油と水分を一つずつ選択。',['秒',60,1,3600]],
+ foam:['泡立てる','クリームや卵白を選択。',['秒',60,1,3600]],
+ rest:['静置する','乳化した二つの液体か、泡立てた一つの液体を選択。',['秒',120,1,7200]],
+ shed:['衣を落とす','付着した衣を選択。',['力',85,1,100]],
+ peel:['剥がす・こそげる','接着した層か焦げ付いたソースを選択。',['力',80,1,100]],
+ press:['重ねて押す','下から順に選択。強く押すと中の具が横に広がります。',['力',70,1,100]],
+ pull:['引っ張る','溶けたチーズや生地を選択',['長さ',14,2,28]],
+ compress:['押し潰す','食材の硬さと力で厚みが変わります。',['力',70,1,100]],
+ flexX:['左右に曲げる','中心を残し両端を持ち上げます。',['曲げ量',5,1,8]],
+ flexZ:['前後に曲げる','中心を残し両端を持ち上げます。',['曲げ量',5,1,8]],
+ load:['重みをかける','下の食材を選択。積み重ねた重さで変形します。'],
+ lift:['箸で持ち上げる','麺を一つ選択。汁の上からの高さを指定',['高さ',12,2,24]],
+ fork:['フォークで持ち上げる','麺を一つ選択',['高さ',12,2,24]],
+ twirl:['フォークに巻く','パスタや麺を一つ選択',['巻き数',2,1,5],['高さ',12,2,24]],
+ slurp:['麺をすする','一口の量を指定。持ち上げた残りの麺も追従します。',['g',15,1,10000]],
+ leaf:['葉をかぶせる','葉物を選んで下の具に沿わせます。',['幅',18,5,22]],
+ slice:['薄切りをかぶせる','切り身や溶けたチーズを具に沿わせます。',['幅',13,5,22],['奥行',6,2,22]],
+ knead:['練る','粉 → 水の順に選択',['強さ',60,1,100]],
+ stretch:['伸ばす','生地を選択。薄く伸ばしすぎると破れます。',['幅',14,2,28],['奥行',12,2,26]],
+ rollingpin:['麺棒','生地を選択。現在の厚さ以下にします。',['厚さ',1,1,12]],
+ proof:['発酵','練った生地を選択',['秒',1800,1,3600],['℃',32,0,60]],
+ board:['まな板に移す','食材を一つ選択。指定位置には空きが必要です。',['X',9,1,30],['Z',16,1,30]],
+ mash:['潰す','食材を一つ選択',['強さ',55,1,100]],
+ tear:['裂く','食材を一つ選択',['個数',3,2,8]],
+ grind:['すり潰す','食材を一つ選択',['強さ',70,1,100]],
+ melt:['溶かす','チーズやバターを選択',['秒',90,1,600],['℃',95,40,300]],
+ flow:['流す','液体を一つ選択。粘度は下の温度管理欄に表示します。',['秒',30,1,600]],
+ drip:['滴下','液体を一つ選択。残量より少ない量を指定します。',['g',4,1,10000],['X',9,2,29],['Z',16,3,28]],
+ batter:['衣をつける','衣 → 具の順に選択',['強さ',70,1,100]],
+ boil:['鍋で茹でる','水・だし → 具の順に選択',['秒',120,1,600],['℃',100,90,100]],
+ steam:['蒸し器','蒸す食材を選択',['秒',180,1,600],['℃',100,60,100]]
+};
+for(const [k,[label]] of Object.entries(methods))$('method').add(new Option(label,k));
+function parameters(){
+ const [,hint,...fields]=methods[$('method').value];$('order').textContent=hint;
+ $('params').replaceChildren(...fields.map(([title,value,min,max])=>{
+  const l=node('label',title+' ');
+  if(typeof value==='object'){const sel=node('select','');for(const [key,text] of Object.entries(value))sel.add(new Option(text,key));l.append(sel)}
+  else{const i=node('input','');Object.assign(i,{type:'number',min,max,value,step:title==='角度（°）'?'any':1,required:true});l.append(i)}
+  return l
+ }))
+}
+$('method').onchange=()=>{setTool('select');parameters()};parameters();
+$('lower').onclick=()=>append('settle');
+$('releaseGrip').onclick=()=>append('tongs held release');$('reverseGrip').onclick=()=>append('tongs held flip');
+$('process').onclick=()=>{
+ if(!selected.size)return notice('上の食材番号を選んでください。',true);
+ const inputs=[...$('params').querySelectorAll('input,select')];if(!inputs.every(i=>i.reportValidity()))return;
+ const [method,sub]=$('method').value.split(':'),ids=[...selected].join(','),args=inputs.map(i=>i.value);
+ if(sub)args.unshift(sub);
+ if(method==='balanceX'||method==='balanceZ')append('balance '+ids+' '+args[0]+(method==='balanceX'?' x':' z'));
+ else if(['spatula','sticks','tongs'].includes(method))append(`handle ${ids} ${method} ${args.join(' ')}`);
+ else if(method==='flipTool')append('spatula '+ids+' flip');
+ else if(method==='tossTool')append('pan '+ids+' toss '+args[0]);
+ else if(method==='grasp')append('tongs '+ids+' grip');
+ else if(method==='strand')append('noodle '+ids+' strand '+args[0]);
+ else if(method==='foam'||method==='emulsify')append('whisk '+ids+' '+method+' '+args[0]);
+ else if(method==='flexX'||method==='flexZ')append('flex '+ids+' '+(method==='flexX'?'z':'x')+' '+args[0]);
+ else if(method==='fork')append('lift '+ids+' '+args[0]+' fork');
+ else if(method==='leaf'||method==='slice')append('drape '+ids+' '+method+' '+args.join(' '));
+ else append([method,ids,...args].join(' '))
+};
+const origin=node('p','','muted'),dining=node('div',''),meters=node('div',''),intake=node('p','');
+origin.id='origin';dining.id='dining';$('rank').after(origin);$('bitePanel').after(dining);
+const finishMeal=button('食事を記録して次の皿へ',async()=>{
+ if(busy||!scene.bite)return;
+ const key='diner520:'+ $('profile').value,old=localStorage.getItem(key);
+ localStorage.setItem(key,scene.diner);
+ if(await loadText('plate')){setTool('put');notice('食事を記録しました。次の皿に引き継ぎます。')}
+ else if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old)
+});
+finishMeal.id='finishMeal';dining.append(meters,intake,finishMeal);
+function describe(s){
+ const d=s.discovery,a=s.appetite;
+ origin.textContent=[d.region!=='不明'&&!s.candidates.length?'地域の推定：'+d.region:'',d.parent&&d.name!==s.dish.name?'派生：'+d.name:'',d.techniques.join(' → ')].filter(Boolean).join(' ／ ');
+ origin.title=d.reasons.join('\n');
+ meters.replaceChildren(node('h3',$('profile').value+' の食事　'+a.bites+'口'));
+ bars(meters,{'空腹':a.hunger/100,'満腹':a.fullness/100,'食べ飽き':a.fatigue,...(s.taste?{'鮮度':s.taste.freshness}:{})},['空腹','満腹','食べ飽き',...(s.taste?['鮮度']:[])],['#ca8650','#478677','#a97a6b']);
+ intake.textContent=`累計 ${round(a.kcal)} kcal　たんぱく質 ${a.proteinG.toFixed(1)} g ／ 脂質 ${a.fatG.toFixed(1)} g ／ 炭水化物 ${a.carbsG.toFixed(1)} g`+(a.bites?`　満足度 ${round(a.liking*100)} ／ 多様性 ${round(a.variety*100)}`:'');
+ finishMeal.disabled=!s.bite;
+}
+async function replay(prefix,steps,index=steps.length,animate=false){
+ if(busy)return false;busy=true;notice('計算中…');$('editStatus').textContent='';const pref=Object.entries(profile()).map(([k,v])=>k+'='+v).join(' ');
+ const saved=localStorage.getItem('diner520:'+$('profile').value);$('profile').disabled=true;
+ try{const response=await fetch('/scene',{method:'POST',body:(pref?'prefer '+pref+'\n':'')+(saved?'diner '+saved+'\n':'')+txt([...prefix,...steps.slice(0,index)])});if(!response.ok)throw Error(await response.text());
+ const result=await response.json();if(animate&&scene&&!matchMedia('(prefers-reduced-motion: reduce)').matches)await view.transition(scene,result,steps[index-1],420);scene=result;base=prefix;historySteps=steps;at=index;selected.clear();if(source){source=result.sources.find(p=>p.vessel===source.vessel&&p.token===source.token)||null;if(source)$('grams').value=Math.min(num('grams'),source.massMg/1000);else setTool('select')}view.set(result.model,result.tokens,!animate?steps[index-1]:null);render();notice(result.effect||'');return true;
+ }catch(e){notice(e.message,true);$('editStatus').textContent=e.message;return false}finally{busy=false;$('profile').disabled=false}
+}
+function loadText(text){const lines=text.split(/[;\n]/).map(s=>s.split('#')[0].trim()).filter(Boolean);const i=lines.indexOf('plate');if(i<0&&lines[0]?.startsWith('use '))lines.push('plate');const n=lines.indexOf('plate');return replay(n<0?['plate']:lines.slice(0,n+1),lines.slice(n+1))}
+function append(line){return replay(base,[...historySteps.slice(0,at),line],at+1,true)}
+$('ware').onchange=async()=>{if(!await append((scene.mass?'replate ':'ware ')+$('ware').value))$('ware').value=scene.autoWare?'auto':scene.ware};
+$('equipment').onchange=async()=>{if(!await append('equip '+$('equipment').value))$('equipment').value=scene.equipment};
+$('settle').onclick=()=>append('settle');$('variant').onclick=()=>replay(base,['variant '+crypto.getRandomValues(new Uint32Array(1))[0],...historySteps.slice(0,at).filter(s=>!s.startsWith('variant '))]);
+function pantry(){const q=$('query').value.trim().toLowerCase(),rows=q?Object.keys(names).filter(k=>(k+names[k]+label(k)).toLowerCase().includes(q)):Object.keys(short);$('count').textContent=q?rows.length+' 件':Object.keys(names).length+' 食材';$('more').disabled=rows.length<=30;const list=$('foods');list.replaceChildren();list.scrollTop=0;
+ for(const id of rows.slice(page*30,page*30+30)){const choose=()=>{food=id;if($('supply').open)routesFor(id,$('route'));source=null;setTool('put');for(const b of list.children)b.classList.toggle('active',b.dataset.food===food)};const b=button('',choose,'item'+(food===id&&op==='put'?' active':''));b.dataset.food=id;b.draggable=true;b.title=names[id];const chip=node('i','','chip');chip.style.background='#'+(colors[Object.keys(short).indexOf(id)]||'a6b790');b.append(chip,node('span',label(id)),node('small',id));b.ondragstart=e=>{choose();e.dataTransfer.setData('text/plain',id)};list.append(b)}
+ $('more').onclick=()=>{page=(page+1)%Math.ceil(rows.length/30);pantry()};if(!rows.length)list.append(node('p','一致する食材がありません。','muted'))}
+$('query').oninput=()=>{page=0;pantry()};canvas.ondragover=e=>e.preventDefault();canvas.ondrop=e=>{e.preventDefault();const p=view.pick(e.clientX,e.clientY);if(!p)return notice('皿の内側に置いてください。',true);if(names[e.dataTransfer.getData('text/plain')])put(p)};
+function put(p){
+ if(!$('grams').reportValidity()||!num('grams'))return;
+ const action=$('action').value,how=$('transferMode').value;
+ if(source&&how!=='take'){
+  if(!$('releaseHeight').reportValidity()||!$('direction').reportValidity())return;
+  return append(`transfer ${how} ${source.vessel} ${source.token} ${num('grams')} ${p.x} ${p.z} ${num('releaseHeight')} ${num('direction')}`)
+ }
+ append((source?`take ${action} ${source.vessel} ${source.token}`:`${action} ${food}`)+` ${num('grams')} ${p.x} ${p.z}`)
+}
+$('center').onclick=()=>put({x:16,z:16});$('action').onchange=()=>setTool('put');
+const handTools=['pluck','spoon','pierce'],pointTools=[...handTools,'bite','mix','gnaw'];
+$('swallow').onclick=()=>append('swallow');$('putBack').onclick=()=>append('return');
+$('eatRest').onclick=()=>append('eat all '+Math.ceil(scene.mass));
+const pair=['wrap','roll','fold','simmer','bloom','fry'];function setTool(key){op=key;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.op===op);$('radiusBox').hidden=!pointTools.includes(op);$('radius').max=handTools.includes(op)?6:32;$('radius').value=Math.min(num('radius'),+$('radius').max);$('knifeBox').hidden=op!=='knife';$('heatBox').hidden=!['pan','bake','simmer','bloom','fry'].includes(op);$('sizeBox').hidden=op!=='size';$('options').hidden=[...$('options').children].every(n=>n.hidden);$('temp').value=op==='simmer'?95:op==='bake'?180:165;
+ $('hint').textContent=({put:`${source?source.vessel+' / '+source.token:label(food)} を置く位置をクリック`,select:'食材をクリックして複数選択。下の番号からも選べます。',pluck:'箸で挟む固形物をクリック。汁は残ります。',spoon:'クリックした周囲の表面から汁と具をすくいます。',pierce:'クリックした位置の固形物を重ねて刺します。',gnaw:'クリック位置から近い縁をかじります。',bite:'食べたい位置をクリック。一口の味を評価します。',mix:'混ぜたい場所をクリック。半径で範囲を調節します。',move:'先に移動する食材を選び、移動先をクリック。',simmer:'煮汁、具の順に選択。',bloom:'油、香辛料の順に選択。',fry:'油、揚げる具の順に選択。145〜220℃。'}[op]||(pair.includes(op)?'皮、具の順にクリック。複数の具は下で選択して適用。':'皿の食材をクリック、または下で選択して適用。'));$('apply').disabled=['put','move','select',...pointTools].includes(op);notice('')}
+for(const [key,value] of Object.entries(labels)){let b=button(value,()=>{setTool(key);pantry()});b.dataset.op=key;$('tools').append(b)}
+function toggle(id){if(selected.has(id))selected.delete(id);else selected.add(id);parts()}
+function hit(p){if(busy||scene?.holding)return;if(scene.lifted&&$('method').value==='drop')return append(`drop ${scene.lifted} ${p.x} ${p.z} ${$('params').lastElementChild.querySelector('input').value}`);if(scene.gripped&&(op==='select'||op==='move'))return append(`tongs held move ${p.x} ${p.z}`);if(op==='put')return put(p);if(pointTools.includes(op))return append(`${op} ${p.x} ${p.z} ${num('radius')}`);if(op==='move'&&selected.size)return append(`move ${[...selected]} ${p.x} ${p.z}`);if(!p.token)return notice('皿の上の食材を選んでください。',true);if(op==='select'||op==='move')return toggle(p.token);if(pair.includes(op)){toggle(p.token);if(selected.size<2)return notice('次に具を選んでください。');return apply([...selected])}apply([p.token])}
+function apply(ids){if(!ids.length||pair.includes(op)&&ids.length<2)return notice('対象の食材を選択してください。',true);let args='';if(op==='knife')args=` ${$('knife').value} ${num('pieces')} ${$('blade').value} ${num('force')}`+(['cut','presscut'].includes($('knife').value)?' '+$('cutAxis').value:'');if(['pan','bake','simmer','bloom','fry'].includes(op))args=(op==='pan'?' sear':'')+` ${num('sec')} ${num('temp')}`;if(op==='size')args=` ${num('w')} ${num('d')} ${num('h')}`;append(`${op} ${ids.join(',')}${args}`)}
+$('apply').onclick=()=>apply([...selected]);$('all').onclick=()=>{selected=new Set(scene.parts.map(p=>p.token));parts()};$('none').onclick=()=>{selected.clear();parts()};
+function partName(p){const cut={dice:'角切り',slice:'薄切り',wedge:'くし切り',mince:'みじん切り',julienne:'千切り',grate:'すりおろし',roll:'乱切り'}[p.cut];return ([...new Set(p.inputs.map(label))].join('・')||p.product||'肉汁')+(scraps[p.product]?'の'+scraps[p.product]:cut?'・'+cut:'')}
+function parts(){$('parts').replaceChildren();for(const p of scene.parts){const b=button(`${selected.has(p.token)?[...selected].indexOf(p.token)+1+' · ':''}${p.token} ${partName(p)} ${(p.massMg/1000).toFixed(1)}g`,()=>toggle(p.token),selected.has(p.token)?'active':'');b.title=`表面 ${round(p.surfaceC)}℃ ／ 中心 ${round(scene.history[p.token]?.centerC??p.centerC)}℃`;b.dataset.token=p.token;$('parts').append(b)}}
+function bars(target,map,keys,colors=[]){keys.forEach((k,i)=>{let row=node('div','','metric'),meter=node('meter','');meter.value=map[k];meter.style.setProperty('--bar',colors[i]||'#54836e');row.append(node('span',k),meter,node('b',round(map[k]*100)));target.append(row)})}
+function render(){const s=scene,t=s.taste;$('showStages').hidden=!at||!stageSpec(historySteps[at-1]);$('geometry').textContent=s.audit.length?s.audit.join(' / '):s.review.length?'盛り付けの助言：'+s.review.join(' / '):'形状検査：指摘なし';$('geometry').className=s.audit.length?'error':'muted';$('ware').value=s.autoWare?'auto':s.ware;$('ware').disabled=s.holding||!!s.lifted;$('mass').textContent=`${s.mass.toFixed(1)} g ・ 器 ${s.capacity} ml · 深さ ${s.depth}　/　${round(s.time)} 秒`;$('name').textContent=s.dish.name;$('script').value=txt(current());$('undo').disabled=!at;$('redo').disabled=at===historySteps.length;$('step').textContent=`${at} / ${historySteps.length}`;
+ $('eatRest').hidden=!s.mass||s.holding||!!s.lifted||!!s.gripped;
+ const sink=$('sink');sink.replaceChildren();
+ for(const id of s.dirtyWare){const b=button($('ware').querySelector('option[value="'+id+'"]').text+'を洗う',()=>append('washware '+id));b.disabled=s.holding||!!s.lifted||s.ware===id&&s.mass>0;sink.append(b)}
+ if(s.washWaterMl)sink.append(node('small','洗浄用水 '+s.washWaterMl+' ml'));
+ $('equipment').value=s.equipment;$('equipment').disabled=s.holding;
+ $('single').disabled=$('movie').disabled=!at;
+ $('transferOptions').hidden=!s.sources.length;
+ $('lower').hidden=!s.lifted;
+ if(s.lifted){selected.add(s.lifted);$('method').value='drop';parameters()}
+ $('gripped').hidden=!s.gripped;$('tongsName').textContent=s.gripped?'トング：'+s.gripped+'　移動先をクリック':'';
+ $('held').hidden=!s.holding;$('tools').hidden=s.holding;$('tools').inert=s.holding;if(s.holding)$('hint').textContent='持ち上げ中。食べるまでは重さも栄養も変わりません。';else if(s.lifted)$('hint').textContent='置く場所をクリック。落とす高さは調理台で調整できます。';else setTool(op);
+ const steps=$('timeList');steps.replaceChildren();['盛り付け前',...historySteps].forEach((line,i)=>{const b=button(i+'　'+line,()=>replay(base,historySteps,i),i===at?'active':'');steps.append(b)});steps.scrollLeft=steps.children[at].offsetLeft-steps.offsetLeft-steps.clientWidth/2;parts();
+ describe(s);
+ $('temps').replaceChildren(...s.parts.map(p=>node('p',`${p.token} ${partName(p)} ｜ 表面 ${round(p.surfaceC)}℃ · 中心 ${round(s.history[p.token]?.centerC??p.centerC)}℃${p.token in s.viscosity?' · 粘度 '+round(100*s.viscosity[p.token]):''}${p.frySeconds>0?' · 揚げ '+round(p.frySeconds)+'秒':''}${p.contactJ>0?' · 接触熱 '+round(p.contactJ)+' J':''}${p.brothMg>0?' · 吸収 '+round(p.brothMg)+' mg':''}${p.flavorMg>0?' · 浸透 '+round(p.flavorMg)+' mg':''} · ${Object.values(s.bodies[p.token]).map((v,i)=>['硬さ','弾力','粘着','脆さ','伸び'][i]+round(v*100)).join(' ')}`,'muted')));
+ for(const [id,n] of Object.entries(s.strands))$('temps').append(node('p',id+' '+n.type+' ｜ 太さ '+n.thickness+' · 縮れ '+round(n.curl*100)+' · コシ '+round(n.firmness*100)));
+ const pct=x=>round(100*x)+'%',v=s.vessel;
+ if(v)$('temps').append(node('p',metalNames[v.material]+' '+v.mm+' mm · '+(v.lid?'蓋あり':'蓋なし')+' ｜ 鍋肌 '+round(v.wallC)+'℃ · 接触平均 '+round(v.contactC)+'℃ · 焦げ付き '+pct(v.sticking)+' · 余熱で中心 '+v.carryoverC.toFixed(1)+'℃変化'));
+ if(s.vaporMg||s.boiloverMg)$('temps').append(node('p',`蒸発 ${s.vaporMg/1000} g · 吹きこぼれ ${s.boiloverMg/1000} g`));
+ for(const p of s.parts){
+  const f=p.craft;
+  if(f.coatMg||f.shedMg)$('temps').append(node('p',`${p.token} ｜ 衣 ${f.coatMg/1000} g · サクサク度 ${pct(p.crisp)} · 脱落 ${f.shedMg/1000} g`));
+  if(f.exudedMg)$('temps').append(node('p',`${p.token} ｜ 流出 ${f.exudedMg/1000} g`));
+ }
+ for(const [id,{lot:l,dough:d,age:a,season:sp,prep,coreSet,porosity,emulsion,gel,sediment,floating}] of Object.entries(s.history)){
+  const add=text=>$('temps').append(node('p',id+' ｜ '+text));
+  if(l)add('大きさ ×'+l.size.toFixed(2)+' · 熟度 '+pct(l.ripeness)+' · 脂の多さ '+pct(l.fat)+' · 初期鮮度 '+pct(l.freshness));
+  if(prep)add(prep.map(k=>k==='anatomy'?'内部構造':prepNames[k]||scraps[k]).join(' · '));
+  if(sp)add('抽出 '+pct(sp.extraction)+' · 香り '+pct(sp.aroma)+' · 揮発 '+pct(sp.volatility)+' · 辛味 '+pct(sp.pungency)+' · 塩分浸透 '+pct(sp.penetration)+' · 漬かり '+pct(sp.marinade)+' · 調和 '+pct(sp.compound));
+  if(d)add('弾力 '+pct(d.strength)+' · 空隙率 '+pct(porosity)+' · '+d.layers+'層');
+  if(coreSet!=null)add('中心の凝固 '+pct(coreSet));
+  const phases=[['乳化',emulsion],['とろみ',gel],['沈殿',sediment],['浮き油',floating]].filter(([,v])=>v!=null);
+  if(phases.length)add(phases.map(([k,v])=>k+' '+pct(v)).join(' · '));
+  if(a)add('乾燥 '+pct(a.drying)+' · 酸化 '+pct(a.oxidation)+' · 傷み '+pct(a.spoilage)+' · 熟成 '+pct(a.maturation)+' · 冷凍焼け '+pct(a.freezerBurn)+' · 再加熱 '+a.reheats+'回');
+ }
+ if(s.parts.length){
+  const details=node('details','');details.append(node('summary','力と水分の特性（ゲーム内の相対値 0〜100）'));
+  const labels={tensile:'引張強度',compression:'圧縮強度',modulus:'弾性率',viscosity:'粘性',plasticity:'塑性',friction:'摩擦',retention:'保水力',absorption:'吸水率',expansion:'膨張率'};
+  for(const p of s.parts)details.append(node('p',p.token+' '+partName(p)+' ｜ '+Object.entries(s.matter[p.token]).map(([k,v])=>labels[k]+' '+round(100*v)).join(' · ')));
+  $('temps').append(details);
+ }
+ const src=$('sources');src.replaceChildren();if(s.sources.length){src.append(node('h3','鍋から取り分ける','group'));const div=node('div','');div.id='cook';for(const p of s.sources)div.append(button(`${p.vessel} / ${p.token}　${partName(p)}　${(p.massMg/1000).toFixed(2)}g`,()=>{source=p;$('grams').value=Math.min(num('grams'),p.massMg/1000);setTool('put')}));src.append(div)}
+ for(const id of ['rank','stats','bars','advice','bitePanel','nutrition','temperature'])$(id).replaceChildren();
+ if(s.mass>0){
+  $('advice').append(node('h3','調理品質　'+s.quality.score+' / 100'));
+  s.quality.faults.forEach((fault,i)=>$('advice').append(node('p',fault+'：'+s.quality.advice[i],'note')));
+ }
+ for(const r of s.readings){const line=node('details','');line.append(node('summary',r.tokens.join('・')+'　'+r.name+' ／ '+r.region),node('small',r.reasons.join(' ／ ')));$('rank').append(line);for(const a of r.advice)$('advice').append(node('p',a))}
+ for(const c of s.candidates){let row=node('p','');row.append(node('b',`${c.name}　${round(c.confidence*100)}%`),node('span','　'+c.country+' · '+c.reason));$('rank').append(row)}
+ if(t){if(!s.candidates.length)$('rank').append(node('p',s.dish.kind==='unknown'?'創作料理 · 名前にかかわらず評価します':s.dish.advice[0]||s.dish.stage));
+ for(const [name,v] of [['完成度',s.finish.completion],['おいしさ',t.deliciousness],['好み',t.tasteMatch<0?'—':round(100*t.tasteMatch)]]){const div=node('div','');div.append(node('div',v,'score'),node('small',name));$('stats').append(div)}
+ $('advice').append(node('strong',s.finish.stage),node('p',s.finish.hints[0]||t.reasons[0]||t.description,'note'));for(const hint of [...s.finish.hints.slice(1),...t.warnings])$('advice').append(node('p',hint,'muted'));
+ $('temperature').textContent=t.tempC+' ℃';bars($('bars'),t.taste,tasteKeys,colors2);for(const [group,map,keys] of [['香り',t.aroma,['香り','香ばしさ','油の香り','だし','焦げ']],['食感',t.texture,Object.keys(t.texture)]]){$('bars').append(node('h3',group,'group'));bars($('bars'),map,keys)}$('nutrition').textContent=`${t.kcal} kcal　たんぱく質 ${t.proteinG}g ／ 脂質 ${t.fatG}g ／ 炭水化物 ${t.carbsG}g`}
+ if(s.bite){let b=s.bite,d=s.biteDetail;$('bitePanel').append(node('p',d.texture+' ・ '+d.taste+' ／ '+round(d.tempC)+'℃　'+s.pairing));$('bitePanel').append(node('h3',`直近の一口　${b.massG.toFixed(1)} g`),node('small',`おいしさ ${b.deliciousness} ／ ${b.kcal} kcal`));bars($('bitePanel'),b.taste,tasteKeys,colors2);$('bitePanel').append(node('small',b.reasons[0]))}compare()}
+$('undo').onclick=()=>replay(base,historySteps,at-1);$('redo').onclick=()=>replay(base,historySteps,at+1);$('clear').onclick=()=>{setTool('put');loadText('plate')};$('cmd').onsubmit=async e=>{e.preventDefault();if($('line').value.trim()&&await append($('line').value.trim()))$('line').value=''};
+$('knife').onchange=()=>{$('cutAxis').hidden=!['cut','presscut'].includes($('knife').value)};
+$('centerCut').onclick=()=>{
+ const axis={x:0,y:1,z:2}[$('axis').value],pieces=scene.model.elements.filter((e,i)=>scene.tokens[i]&&(!selected.size||selected.has(scene.tokens[i])));
+ if(!pieces.length)return notice('断面を見る食材を置いてください。',true);
+ const food=pieces.filter(e=>e.interior),target=food.length?food:pieces;
+ $('cut').value=Math.floor(Math.min(...target.map(e=>e.from[axis]))+Math.max(...target.map(e=>e.to[axis])));$('cut').oninput();
+};
+$('axis').onchange=()=>{for(const axis of ['x','y','z'])view.section(axis,axis===$('axis').value?num('cut'):32)};$('cut').oninput=()=>{view.section($('axis').value,num('cut'));$('position').textContent=num('cut')};$('reset').onclick=()=>{view.reset();$('cut').value=32;$('position').textContent='32'};$('plus').onclick=()=>view.zoom(1.2);$('minus').onclick=()=>view.zoom(1/1.2);canvas.addEventListener('pointermove',e=>{const p=view.pick(e.clientX,e.clientY);$('pointer').textContent=p?`${p.token||'皿'}　X ${p.x} / Z ${p.z}`:'回転：ドラッグ'});
+$('tech').onclick=()=>selected.size?append($('technique').value.replace('@',[...selected].join(','))):notice('先に食材を選択してください。',true);
+$('store').onclick=()=>append(`store ${$('storage').value} ${num('seconds')}`);
+$('presets').onchange=async e=>{const name=e.target.value;if(name){setTool('select');if(await loadText(recipes[name]))$('reset').click();e.target.value=''}};
+$('run').onclick=async()=>{if(await loadText($('script').value))$('editStatus').textContent='読み込みました。'};$('pot').onclick=()=>{$('script').value='use pot pot\nadd water 220\nadd soy 10\nadd chicken 90\ncook simmer 180 95 0.3\nplate\nscoop rice 120'};$('revert').onclick=()=>{$('script').value=txt(current())};
+function download(file,data){const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'})),a=node('a','');a.href=url;a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+$('save').onclick=()=>download('plate.json',JSON.stringify({format:'cooking-plate',version:1,script:txt([...base,...historySteps]),at}));$('export').onclick=()=>download('plate.bbmodel',JSON.stringify(scene.model));$('share').onclick=async()=>{try{await navigator.clipboard.writeText(txt(current()));notice('工程をコピーしました。')}catch{download('recipe.txt',txt(current()))}};
+$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>131072)throw Error('ファイルが大きすぎます');const raw=await f.text();if(!raw.trim().startsWith('{'))return await loadText(raw);const data=JSON.parse(raw);if(typeof data.script!=='string')throw Error('工程がありません');if(data.format!=='cooking-plate')return await loadText(data.script);const lines=data.script.split('\n'),pos=lines.indexOf('plate');if(data.version!==1||pos<0||!Number.isInteger(data.at)||data.at<0||data.at>lines.length-pos-1)throw Error('保存形式が不正です');await replay(lines.slice(0,pos+1),lines.slice(pos+1),data.at)}catch(err){notice(err.message,true)}finally{e.target.value=''}};
+function prefs(){$('prefs').replaceChildren();for(const k of [...tasteKeys.slice(0,5),'香り','歯切れ']){const row=node('label',k),slider=node('input',''),output=node('output','');slider.type='range';slider.value=round((profile()[k]??.5)*100);output.textContent=k in profile()?slider.value:'—';slider.oninput=()=>output.textContent=slider.value;slider.onchange=()=>{(profiles[$('profile').value]??={})[k]=Number(slider.value)/100;savePrefs()};row.append(slider,output);$('prefs').append(row)}}
+function savePrefs(){localStorage.setItem('profiles515',JSON.stringify(profiles));prefs();replay(base,historySteps,at)}$('profile').onchange=savePrefs;$('neutral').onclick=()=>{delete profiles[$('profile').value];savePrefs()};
+function compare(){const div=$('compare');div.replaceChildren();for(const [i,b] of branches.entries()){const row=node('div','','group');row.append(button(b.name,()=>loadText(b.script)),button('削除',()=>{branches.splice(i,1);saveBranches()}),node('p',`${b.dish} · ${b.mass}g · おいしさ ${b.score} · 完成度 ${b.finish}`));if(scene.taste)row.append(node('small','今の皿との差（今 − 保存）：'+tasteKeys.map(k=>{const d=round(100*(scene.taste.taste[k]-b.taste[k]));return k+(d>0?'+':'')+d}).join(' ／ ')));div.append(row)}}
+function saveBranches(){localStorage.setItem('branches515',JSON.stringify(branches));compare()}
+$('branch').onclick=()=>{if(!scene.taste||branches.length>=20)return notice('食材のある皿を20件まで保存できます。',true);branches.unshift({name:$('branchName').value.trim()||'試作 '+(branches.length+1),script:txt(current()),dish:scene.dish.name,mass:scene.mass.toFixed(1),taste:scene.taste.taste,score:scene.taste.deliciousness,finish:scene.finish.completion});saveBranches();$('branchName').value=''};
+let catalog;
+$('openBook').onclick=async()=>{
+ try{
+  if(!catalog){const r=await fetch('/book');if(!r.ok)throw Error('料理帳を読み込めません');catalog=await r.json()}
+  $('book').showModal();filterBook();$('bookQuery').focus()
+ }catch(e){notice(e.message,true)}
+};
+function filterBook(){
+ const q=$('bookQuery').value.trim().toLowerCase(),list=$('bookRows'),opts=[];
+ catalog.forEach((r,i)=>{if(!q||[r.name,r.family,r.country,...Object.keys(r.ingredients).map(k=>k+' '+label(k))].some(x=>x.toLowerCase().includes(q)))opts.push(new Option(r.country+' ｜ '+r.name,i))});
+ list.replaceChildren(...opts);list.selectedIndex=opts.length?0:-1;$('bookCount').textContent=opts.length+' / '+catalog.length+'品 · 材料を選ぶと入手経路を表示';bookDetail()
+}
+function bookDetail(){
+ const box=$('bookDetail');box.replaceChildren();if(!$('bookRows').value)return;
+ const r=catalog[$('bookRows').value],items=node('div','','row'),routes=node('div','');
+ for(const [k,g] of Object.entries(r.ingredients))items.append(button(label(k)+' '+Number(g.toFixed(2))+' g',()=>routesFor(k,routes)));
+ box.append(node('h3',r.name+'　'+r.family),items,routes);
+ if(Object.hasOwn(recipes,r.name))box.append(button('3D調理例を開く',async()=>{if(await loadText(recipes[r.name])){$('presets').value=r.name;$('book').close()}},'primary'));
+ box.append(node('h3','識別用の工程（3D用とは別形式）'),node('pre',r.script))
+}
+$('bookQuery').oninput=filterBook;$('bookRows').onchange=bookDetail;
+async function routesFor(id,box){
+ box.dataset.food=id;box.replaceChildren(node('strong',label(id)));
+ try{const res=await fetch('/supply/'+encodeURIComponent(id));if(!res.ok)throw Error();const rows=await res.json();if(box.dataset.food!==id)return;
+  if(rows.at(-1)?.direct.includes(id))box.append(button('収穫物を中央に置く',()=>{if($('grams').reportValidity())append('harvest '+id+' '+num('grams'))},'primary'));
+  if(!rows.length)box.append(node('p','入手経路は未登録です。'));
+  for(const row of rows)box.append(node('h3',row.kind+' · '+row.name),node('p',row.method),node('small',row.use));
+ }catch{if(box.dataset.food===id)box.append(node('p','入手経路を読み込めません。','error'))}
+}
+$('supply').ontoggle=()=>{if($('supply').open)routesFor(food,$('route'))};
+async function init(){const read=async url=>Object.fromEntries((await(await fetch(url)).text()).trim().split(/\r?\n/).map(l=>l.split('\t')));[names,recipes]=await Promise.all([read('/names.tsv'),read('/world514.tsv')]);Object.assign(recipes,...await Promise.all([read('/world591.tsv'),read('/presets588.tsv')]));
+ for(const k of Object.keys(recipes))$('presets').add(new Option(k,k));prefs();setTool('select');pantry();if(location.search==='?kitchen'){const res=await fetch('/kitchen/script');if(!res.ok)throw Error(await res.text());if(!await loadText(await res.text())){const msg=$('editStatus').textContent;await loadText('plate');notice('複製できません：'+msg,true)}else notice('台所のコピーです。食材棚の下から取り分けてください。')}else await loadText(recipes['サンドイッチ'])}init().catch(e=>notice(e.message,true));
+</script></html>

@@ -58,7 +58,7 @@ class Flow37 {
         Forge24.Cell c=water.grid.cells[i];
         // Surface-only proxy. Activated group is not itself gelatin.
         double hot=Forge24.clamp01((c.t-55)/30);
-        double loss=min(collagen[i],c.q[2])*Forge24.rate(dt*hot*water.transitions[i][1]/1800);
+        double loss=min(collagen[i],c.q[2])*Forge24.rate(dt*hot*water.transitions[i][1]/1800*(1+2*Forge24.clamp01(water.body.prepDamage)));
         collagen[i]-=loss;
         gelCarry+=loss;
         long qty=min((long)gelCarry,max(0,c.mass()-1));

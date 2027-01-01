@@ -1,0 +1,24 @@
+use pot pan
+add beef 86 20 15
+slice p0 roll 2 14
+place p0 -.35 -.7
+place p1 .55 .65
+cook sear 40 165 .1
+add water 215 90
+add potato 70 20 15
+slice p2 wedge 2 15
+place p2 -.85 .2
+place p3 .9 -.2
+add jp06214 44 20 12
+slice p4 dice 2 11
+place p4 .95 -.9
+place p5 -.6 .9
+add onion 8 20 5
+add jp17051 32
+cook simmer 300 98 .2
+add jp06023 6 20 5
+slice p7 dice 3 5
+add jp06143 8 20 4
+slice p10 dice 2 4
+add rice 170 65 3
+serve rice

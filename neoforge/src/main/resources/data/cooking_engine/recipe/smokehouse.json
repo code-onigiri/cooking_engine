@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"equipment","pattern":["IKI","CHC","KKK"],"key":{"C":{"item":"minecraft:copper_ingot"},"H":{"item":"minecraft:campfire"},"I":{"item":"minecraft:iron_ingot"},"K":{"item":"minecraft:brick"}},"result":{"id":"cooking_engine:smokehouse"}}
